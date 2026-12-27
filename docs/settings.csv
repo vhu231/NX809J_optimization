@@ -1,0 +1,218 @@
+﻿编号,领域,分类,功能,入口或位置,设置表或来源及键名,含义与限制,代码定位
+A01,语音与按键,权限限制,Hey Google 设备资格,Google 应用中的 Hey Google 和 Voice Match 设置,"Google 权限 / android.permission.RECORD_AUDIO
+Google 权限 / android.permission.CAPTURE_AUDIO_HOTWORD",普通录音和热词采集分别授权。Google 在检查热词采集权限失败时可能提示设备暂不适用。,Google 17.86.10 · fwnt.a → gngd.invokeSuspend → gnjf.a → agov.a
+A02,语音与按键,权限限制,检测服务与硬件模型,Android 语音交互与音频服务,"Google 权限 / android.permission.MANAGE_HOTWORD_DETECTION
+Google 权限 / android.permission.MANAGE_VOICE_KEYPHRASES
+Google 权限 / android.permission.MANAGE_SOUND_TRIGGER",区分沙盒检测、关键词登记和硬件调用。应用声明热词服务后，还要检查系统是否实际绑定和执行检测。,GsaHotwordDetectionService · VoiceInteractionManagerService · AudioService.updateAssistantUIdLocked
+A03,语音与按键,容易误读,同名热词开关,可穿戴设备配置,Global / hotword_detection_enabled,这个键属于 Wearable，默认值为 0。未发现手机上的 Google 应用用它判断热词资格。,Settings.Global.Wearable · SettingsProvider · def_wearable_hotwordDetectionEnabled
+A04,语音与按键,隐藏入口,原生电源键长按时长,com.android.settings/.Settings$PowerMenuSettingsActivity,"Global / power_button_long_press_duration_ms
+Global / power_button_long_press
+Global / key_chord_power_volume_up",菜单和搜索均隐藏该页。时长滑块有 250、350、500、650、750 毫秒五档。改选助理还会影响电源键与音量加键的组合行为。,PowerMenuPreferenceController · PowerMenuSettings · PhoneWindowManager.PowerKeyRule
+A05,语音与按键,隐藏入口,厂商的 Google 助理页,zte.intent.action.WAKE_UP_GOOGLE_ASSISTANT,"System / voice_assistant_powerkey_control
+System / voice_assistant_powerkey_control_halo",国行隐藏这个页面。页面写第一项，魔姬读取第二项。调整此页无法补齐默认助理绑定或热词权限。,ZteUtilityUtils.needMaskWakeupGoogleAssistant · WakeupGoogleAssistantActivity.onSwitchChanged
+A06,语音与按键,机型限制,Gemini 角落手势,系统导航 → 手势导航，国行专用布局省略此项,"System / gesture_trigger_voice_assistant
+System / voice_assistant_voice_hardkey_total_control
+Secure / assist_touch_gesture_enabled",通用布局保留 Gemini。厂商开关会联动写三项，前两项方向相反。国行桌面对这条手势路径直接返回不可用。,NewNavigationGestureSettings.getGestureNavigationXmlResourceId · ZteUtilityUtils.setTriggerVoiceAssistant · RecentsAnimationDeviceState.canTriggerAssistantAction · f1.b.a
+A07,语音与按键,条件显示,长按底部指示条,系统导航 → 手势导航 → 底部指示条,"System / gesture_bottom_indicator
+System / home_handle_trigger_assistant
+System / KEY_VOICE_ASSISTANT_WAKEUP_NAVIGATION",第一项为 1 会隐藏指示条，长按入口随之不可用。该手势与电源键路径独立。,NavigationBarZte.updateNavigationHandleTouchable · NavigationWakeupVoiceActivity.S0
+A08,语音与按键,机型限制,Google 圈选搜索,设置 → 系统导航。单改搜索入口键缺少机型条件。,"属性 / ro.vendor.feature.zte_feature_circle_search
+能力缓存 / zte_feature_circletosearch_enable
+Secure / search_all_entrypoints_enabled",前一项供厂商识屏等功能参考，圈选搜索设置页另查第二项。名称相似的能力不能互相替代。,ZteUtilityUtils · NewNavigationGestureSettings · com.zte.feature.Feature
+A09,语音与按键,机型限制,侧键的 Gemini 候选值,竞技键设置,"能力缓存 / zte_feature_redmagic_aikey
+System / ai_zte_switch_value
+System / fourth_physical_key_function_value
+System / sound_mode_speed_switch_value",系统服务没有处理 Gemini 和 Assistant 候选值 4、5。实际功能还依赖 AI 键能力和后两项配置。,GameKeysCtrl.handleAiKeyCodeEvent / launchZteAi · SmartKeySettings.updateAIZteChecked
+A10,语音与按键,日常开关,电源键策略,系统按键策略与魔姬电源键唤醒,"Global / power_button_long_press
+Global / power_button_very_long_press
+System / voice_assistant_powerkey_control_halo",原生长按和超长按分别决定不同操作。魔姬初始化可能重写自己的电源键开关，需另查助理角色和系统界面分发。,dumpsys window policy · AssistantApplication.f · PhoneWindowManagerZteHook
+A11,语音与按键,日常开关,耳机功能键唤醒魔姬,魔姬助手 → 设置 → 耳机功能键唤醒,System / earphone_wakeup_model_set,魔姬以 0 表示启用、1 表示关闭，缺省为 0。耳机实际发送的按键事件依设备而异。,SettingsPageActivity.h2 · HeadsetWakeupReceiver.onCreate
+A12,语音与按键,条件显示,魔姬语音、气息与一句直达,com.zte.aiassistant/.setting.SettingsPageActivity,"System / VOICE_ASSISTANT_HARDWARE_VOICE_WAKEUP
+System / halo_breath_wakeup
+System / on_step_access",开启厂商语音唤醒后才展示一句直达。三项只控制魔姬相关功能。,WakeupScheduler · SettingsPageActivity.t2 · VoiceWakeupActivity
+A13,语音与按键,条件显示,魔姬数字人显示,魔姬助手 → 数字人,"System / is_enable_digital_human
+System / is_enable_lock_screen_display_digital_human_style
+System / is_enable_off_screen_display_digital_human_style",关闭总开关会隐藏部分子项。息屏样式在 1 与 2 之间切换，不能按简单布尔值解释。,DigitalHumanUtils · AIAssistantSettingsManager
+A14,语音与按键,容易误读,魔姬语音光效,魔姬语音光效调试项,System / debug_voice_assistant_feedback_glow_enabled,上层判断为 1 会隐藏光效视图，底层动画库却用正值允许渲染。两层的缺省值也不同。,DebugUtils.isLightEffectClosed · VoiceAssistantShatter.I · FloatingWindow.t1
+A15,语音与按键,状态记录,临时唤醒请求,魔姬内部请求，无独立菜单,System / force_wakeup,该标记用于转交单次请求，处理后会清零，不能说明是否持续监听。,WakeupOpenHelper.i · VoiceWakeUpAction.startWakeup
+A16,语音与按键,条件显示,魔姬的端侧识别与模型,魔姬的本地模型设置，未确认可进入,"能力缓存 / zte_feature_ai_offline_llm
+Global / zte_asr_device_on_model_enable
+Global / zte_llm_device_on_model_enable",两个模型选项的缺省值均为 0。执行还依赖厂商能力、模型文件和配套组件。,LocalModelSettings · ZTE_FEATURE_AI_OFFLINE_LLM
+A17,语音与按键,日常开关,魔姬的 DeepSeek 选择,魔姬对话输入区,System / deepseek,供魔姬内部选择模型。无法改变系统默认助理，也不能证明一次请求实际使用了哪个模型。,AIChatUtils.enableDeepSeek · DefaultBot
+A18,语音与按键,日常开关,语音播报和打断,魔姬助手设置内的语音选项,"应用私有 / voice_strategy
+应用私有 / key_switch_voiceprint_interrupt_sp
+应用私有 / asr_input_show_SP",播报策略 0 表示语音输入时播报，1 表示总是播报，2 表示总不播报。打断和输入展示另有偏好。,PreferenceUtils.KEY_VOICE_STRATEGY · SettingUtils.KEY_SWITCH_VOICE_INTERRUPT_SP / KEY_ASR_INPUT_SHOW_SP
+A19,语音与按键,内部调节,语音动画分层显示,常规魔姬语音设置没有这些调试项,"Global / debug_voice_assistant_use_system_data_20259527
+Global / debug_voice_assistant_show_highlight
+Global / debug_voice_assistant_show_diffuselight
+Global / debug_voice_assistant_show_color_tint
+Global / debug_voice_assistant_show_glowlight",第一项大于 0 才会采用后四项配置。高光、漫射和染色默认开启，辉光默认关闭。作用限于特定魔姬动画。,DebugConfig.H · BorderShineFlowDrawer.p · BorderShineFlowView.z
+A20,语音与按键,机型限制,nubia Claw,魔方 AI⁺ 的红魔专用布局,能力缓存 / openclaw_enable,系统设置保留模型配置与个性化资源。红魔专用菜单未挂载该入口，无法据此推断完整服务可用。,SmartFeatureSettings.getXmlResourceId · mfvui_smart_settings_redmagic · mfvui_open_claw_fragment
+B01,识屏与拖拽,日常开关,超级拖拽总开关,设置 → 实用辅助 → 超级拖拽,Global / float_super_drag_total_switch,总开关影响多个拖拽接收端。仅需移除顶部魔姬区域时，应保留其他接收端的选择。,DragManagerSettingFragment · DragManagerSettingProvider.computePerAppEnabledState
+B02,识屏与拖拽,机型限制,魔姬与边栏各自的接收能力,系统框架中的两个接收端,"属性 / ro.vendor.feature.zte_feature_feed_intelligent_agent
+属性 / ro.vendor.feature.zte_feature_floatassist_drag_drop",两个只读属性分别对应魔姬和 AI 边栏。没有发现可单独关闭魔姬接收端的普通系统设置。,framework.jar · android.view.View · DragDropContentProvider.call · FloatService.C
+B03,识屏与拖拽,状态记录,魔姬拖入浮窗状态,窗口状态和通知菜单内部标记,"System / ai_drag_window_status
+System / ai_window_status
+System / show_long_press_pop_up_window",第一项记录浮窗加入和移除，第三项对应通知长按菜单。没有证据表明写入这些状态可独立关闭「拖入询问魔姬」。,FloatingDragWindow.d / l · SystemUI 通知长按菜单
+B04,识屏与拖拽,日常开关,AI 识屏与应用黑名单,设置 → 魔方 AI⁺ → AI 识屏 → 应用黑名单。不要直接改组合值。,"属性 / persist.sys.zte.intellitext.info
+System / IntelliText",第一项是组合值。只有它缺失或为 −1 时才回退到第二项。建议从原厂页面单独管理来源黑名单。,com.zte.util.u.N / n · IntelliTextFragment · com.zte.intellitext.settings
+B05,识屏与拖拽,隐藏入口,AI 边栏总开关,com.zte.floatassist/.FloatActivity,System / zte_float,横竖屏布局都隐藏总开关，读取缺省为 1。数据中转、智能推荐或快捷应用开启时，应用启动可能补回总开关。,MyApplication.updateMainSwitch · FloatActivity
+B06,识屏与拖拽,条件显示,边栏透明度和全屏自动隐藏,AI 边栏 → 启动方式 → 滑动指示条,"System / start_floatassist_way
+应用私有 / zte_float_transparent
+应用私有 / zte_float_auto_hide",启动方式默认 1，使用手势。选择 0「滑动指示条」才会显示透明度与全屏自动隐藏。,FloatActivity.onResume
+B07,识屏与拖拽,隐藏入口,边栏最近应用和剪贴板子项,AI 边栏 → 智能推荐、数据中转，横竖屏均隐藏,"应用私有 / zte_float_recmd_recent_app
+应用私有 / zte_float_clipboard_history
+应用私有 / zte_float_auto_sync
+应用私有 / zte_float_data_clear_time",最近应用默认关。后三项只核对到设置页读写，无法据此判断剪贴板内容是否被保存、同步或清理。,Controller.updateRecentUI · PasteboardPanel · 数据中转布局
+B08,识屏与拖拽,条件显示,游戏中屏蔽识屏、屏幕助手及三指手势,游戏空间 → 个人中心 → 系统防误触,"Global / db_game_off_intell_screen
+Global / db_game_off_screen_assistant
+Global / db_game_off_three_finger_shot
+属性 / ro.vendor.feature.zte_feature_off_intell_screen_default
+属性 / ro.vendor.feature.zte_feature_off_screen_assistant_default
+属性 / ro.vendor.feature.zte_feature_off_three_finger_shot_default",三项都按游戏中禁用读取。屏幕助手仅核对到菜单读写，另两项可追踪到执行端。,FlaseTouchFragment · com.zte.intellitext.x.j
+B09,识屏与拖拽,条件显示,超级拖拽的分应用设置,设置 → 实用辅助 → 超级拖拽 → 应用列表,应用私有 / float_drag_top_switch_包名,列表只展示已安装的预置来源，未见单独的魔姬接收项。关闭总开关会暂时让分项查询返回关闭，分项选择仍保留。,DragManagerSettingProvider.computePerAppEnabledState · DragManagerSettingFragment
+B10,识屏与拖拽,日常开关,边栏三项联动,设置 → 魔方 AI⁺ → AI 边栏,"应用私有 / zte_float_data_station
+应用私有 / zte_float_recmd
+应用私有 / zte_float_shortcut_app
+System / ai_recommend_enable",数据中转、智能推荐、快捷应用的默认值依次为开、关、开。三个分项全关才会联动关闭边栏。,MyApplication.updateMainSwitch · FloatActivity · DataStationActivity
+B11,识屏与拖拽,状态记录,边栏位置与聊天保护,AI 边栏 → 智能推荐 → 聊天保护,"Global / floatassist_ts_show_direction_port
+Global / floatassist_ts_show_direction_land
+System / zte_float_recmd_chat_protect
+应用私有 / zte_float_recmd_chat_protect",前两项分别记录竖屏和横屏方向。聊天保护还受智能推荐与应用内同名偏好影响。,FloatActivity · RecommandActivity · com.zte.floatassist.util.Utils
+C01,通知与显示,隐藏入口,历史通知,android.settings.NOTIFICATION_HISTORY,Secure / notification_history_enabled,厂商通知主页没有这项，国行高级菜单也会隐藏。原生独立页面仍可解析，通知历史缺省关闭。,ConfigureNotificationSettings · AdvanceNotificationPreferenceController · NotificationHistoryManager
+C02,通知与显示,隐藏入口,通知延后,通知高级选项的内部偏好,Secure / show_notification_snooze,厂商设置控制器隐藏入口，系统服务和界面仍有读取逻辑。默认关闭，未核实最终按钮可见性。,SnoozeNotificationPreferenceController · NotifUiAdjustmentProvider · NotificationManagerService
+C03,通知与显示,隐藏入口,第八种通知光效「小红圈」,通知光效 → 样式选择,"System / new_notification_animation_style
+属性 / ro.vendor.feature.sysui_notification_effect_circle",红魔选择器隐藏编号 7。系统仍保留红色椭圆光效资源与播放分支，位置和兼容性待验证。,NotificationEffectListAdapter.getItemCount · AodViewController · raw/nubia_effect_circle
+C04,通知与显示,条件显示,屏幕顶部显示菜单,开发者选项 → 状态栏黑色显示。深色模式顶部优化为独立项。,"System / screen_top_area_way_switch_key
+System / force_use_black_bar_on_dark",屏下前摄机型需要在开发者选项开启「状态栏黑色显示」才展示顶部菜单。切换也会影响资源覆盖。,TopAreaPreferenceController · ScreenTopAreaWaySwitchPreferenceController · FakeNotchFeature
+C05,通知与显示,机型限制,灵动岛与全屏灵动岛,系统界面的灵动岛设置组件,"能力缓存 / zte_feature_live_island
+能力缓存 / zte_feature_live_island_full_screen
+System / dynamic_island_switch_state
+System / dynamic_island_function_switch",两项能力分别约束灵动岛页面。未发现它们与顶部魔姬拖拽接收区共用开关。,SystemUI Manifest · DynamicIslandSettingsActivity · DynamicIslandFullScreenSettingsActivity
+C06,通知与显示,隐藏入口,动态效果,显示 → 动态效果，独立于动画速度,"System / display_motion_effect
+属性 / ro.product.first_api_level",首发 API 达到 31 的设备会从显示菜单隐藏此项。仍有读取方法，实际效果范围待验证。,MotionEffectPreferenceController.isAvailable · Util.getDispalyMotionEffect
+C07,通知与显示,机型限制,分区刷新率,屏幕刷新率 → 分区刷新率,"能力缓存 / split_screen_diff_fps_enabled
+Global / zone_refresh_rate",分屏两区独立刷新率的入口和分隔项受机型能力限制。单改系统键的效果未经验证。,ZoneRateController · ScreenRefreshRateSettingsFragment
+C08,通知与显示,机型限制,额外调暗,android.settings.REDUCE_BRIGHT_COLORS_SETTINGS,"能力缓存 / disable_bright_color_reduction
+Secure / reduce_bright_colors_activated",资源配置可以隐藏入口，即使对应页面能解析也不保证底层效果可用。,ReduceBrightColorsPreferenceController · ColorDisplayService
+C09,通知与显示,容易误读,通知亮屏与光效联动,通知亮屏、通知光效设置,"System / new_notification_screen_wake_up
+System / new_notification_animation_style",开启通知亮屏可能将光效改成编号 1。再次关闭时若仍为 1，会复位为 0，原效果可能丢失。,DozeFeature.refreshNotifWakeUpControl · NotificationEffectEditActivity
+C10,通知与显示,条件显示,连续通知音量渐降,android.settings.MANAGE_ADAPTIVE_NOTIFICATIONS,System / notification_cooldown_enabled,缺省开启，实际是否渐降还取决于 Android 相应功能标志。,PoliteNotificationGlobalPreferenceController · NotificationAttentionHelper.loadUserSettings
+C11,通知与显示,条件显示,全屏通知样式,zte.intent.action.Full_Screen_Notification,"System / reply_in_popup_mode
+能力缓存 / zte_feature_windowreply_entrance_display",1 为简洁通知，0 为传统通知。主要适用于横屏全屏场景，游戏另有策略。,FullScreenNotificationSettings.onClick · ForwardNotification.handleShowAlert
+C12,通知与显示,条件显示,屏下前摄区域的颜色微调,com.zte.settings.accessibility.SMALL_SCREEN,属性 / ro.vendor.feature.zte_feature_small_screen_adjustment,打开对应设置页可能触发亮度预览。入口取决于机型能力。,SmallScreenPreferenceController · SmallScreenSettingsFragment
+C13,通知与显示,日常开关,动画速度,com.zte.settings.action.ANIMATION_SPEED,Global / global_animation_scale,快档为 0.75，标准为 1.0，慢档由产品配置决定。即使动态效果入口被隐藏，也可存在独立动画速度页。,AnimationSpeedSettings
+C14,通知与显示,容易误读,显示增强,显示增强设置,Global / game_screen_color_enhanced,控制器检查二进制第二位，调整时保留其他标志。直接用 0 和 1 覆盖可能改变无关选项。,EnhanceDisplayModePreferenceController · GameStrengthenModeCtrl
+C15,通知与显示,容易误读,窗口高斯模糊,显示 → 高斯模糊,"Global / display_gaussian_blur
+Global / display_gaussian_blur_user
+Global / disable_window_blurs",原厂页面联动修改三个值，其中包含反向标志。省电模式也会影响实际效果。,DisplayGaussianBlurPreferenceController.setChecked / updatePowerModeUI
+C16,通知与显示,日常开关,阳光模式与注视不熄屏,显示设置中的阳光模式、注视不熄屏,"System / screen_brightness_enhance
+Secure / screen_keep_on_if_gaze",阳光模式和注视不熄屏分别影响亮度增强和屏幕保持，缺省值分别为 1 和 0。,BrightEnhancePreferenceController · ScreenKeepOnIfGazePreferenceController
+C17,通知与显示,条件显示,手动旋转按钮,屏幕旋转选项,System / rotate_screen_manually,缺省关闭。开启自动旋转后会置灰手动旋转按钮选项。,RotateManuallyPreferenceController
+C18,通知与显示,机型限制,微信视频去炫光,前摄视频去炫光设置,System / call_deflare_algorithm_enable,国行 NX809 系列在设置页支持名单中，通话效果仍需按应用版本验证。,FrontCameraAlgorithmPrefController · ZteUtilityUtils.isSupportFrontCameraAlgorithm
+C19,通知与显示,日常开关,抬高键盘与键盘两侧返回,键盘设置 · com.zte.settings.INPUT_METHOD_SETTINGS,"Secure / ime_position
+System / block_back_gesture_keyboard",第一项为 1 表示抬高键盘。第二项缺省为 0，启用后屏蔽键盘两侧返回。,KeyboardHangPreferenceController · NavigationBarZte.updateImeNavBarSettings · BlockBackGestureKeyboardPreferenceController
+D01,状态栏与锁屏,日常开关,左右下拉与音乐面板,控制中心 → 右上角编辑菜单,"System / use_control_panel
+System / use_media_player",左右下拉模式中，左侧显示通知，右侧显示快捷开关。音乐面板可从右侧编辑菜单查找。,TopPanelStyleSettings · CCHeaderView.showEditWindow · ControlPanelController
+D02,状态栏与锁屏,内部调节,快捷设置亮度条,传统快捷设置内部选项,Secure / qs_show_brightness,控制传统快捷设置的亮度条，默认显示。新版左右下拉有独立亮度控件，是否同步待验证。,TunerServiceImpl · QSPanelLayoutFeature.initBrightness · ControlCenterTopPanel
+D03,状态栏与锁屏,内部调节,宽磁贴数量,快捷设置内部选项,Secure / sysui_qqs_count,基础资源为 4，决定宽磁贴分界。列数另有配置，超出布局容量可能造成缺项或空白。,MfvQuickQSPanel.setMaxTiles · QSPanelLayoutFeature.getZteQuickTilesNum
+D04,状态栏与锁屏,机型限制,快捷开关减少一排,快捷设置磁贴布局,"System / qs_less_rows
+能力缓存 / sysui_qs_panel_layout",国行适配器采用定制布局，忽略减少一排的备用分支。,MfvTileLayoutAdapt.forceNotShowLessRows · QSPanelLayoutFeature
+D05,状态栏与锁屏,容易误读,状态栏时间格式,状态栏 → 时间样式,"System / time_format_mode
+Secure / clock_seconds",0 为时分，1 为时分秒，2 为隐藏。国行普通时钟优先走厂商逻辑，特殊时钟可临时隐藏秒。,ShowTimeFormatController · ClockAdapt.checkClockMode / handleShowSeconds
+D06,状态栏与锁屏,日常开关,电池图标与通知图标,状态栏 → 电池百分比、通知图标,"System / battery_percentage_on
+System / show_notification_icons_enable",电池 0 无数字、1 数字在内、2 数字在外、3 隐藏。通知 0 不显示、1 图标、2 数字。充电或息屏时布局可临时改变。,MFVBatteryViewLayout.updateBatteryLayout · NotificationIconDisplay.handleDisplayState
+D07,状态栏与锁屏,容易误读,刷新率图标与网速,刷新率 → 状态栏显示刷新率，状态栏 → 网速,"System / refresh_rate_mode
+System / systemui_screen_rate_switch
+System / network_speed_display_on",刷新率图标按所选模式和支持档位显示，无法替代实时帧率测量。网速图标有独立设置。,RedMagicFunctionIconFeature.RefreshRateIcon · SpeedControllerImpl
+D08,状态栏与锁屏,条件显示,锁屏小组件与农历,锁屏设置,"System / keyguard_widget_switch
+System / lunar_date_switch
+能力缓存 / sysui_keyguard_widget_feature",小组件限主用户，农历受中文环境影响。使用努比亚锁屏图库时相关菜单可能隐藏。,LockScreenSwitchSettingsFragment · LockScreenSettingsUtils.needHideLunarDate
+D09,状态栏与锁屏,日常开关,息屏显示的时段与随机样式,息屏显示 → 显示方式、低电量暂停、样式,"Secure / mfv_close_display_ctl
+Secure / mfv_close_display_mode
+Secure / mfv_close_display_low_battery
+Secure / aod_repeat_mode",显示方式 0 为定时，1 为始终显示，2 为点亮后显示 10 秒。随机样式由另一个重复方式值控制。,ScreenOffSettingsMainActivity.refreshModeUI · AodTimeSettingsActivity · DozeFeature.isRandomAod
+D10,状态栏与锁屏,状态记录,长截屏长度,长截屏内部状态,"Global / ztescreenshot_maxlength
+Secure / screenshot.scroll_max_pages
+System / new_zte_screen_shot",厂商累计滚动距离上限可能在截图时重算。原生工具另有页数限制。第三项记录截图流程。,ScrollView · LongScreenShoter.ScrollHandler · ScrollCaptureController · CropImageService
+D11,状态栏与锁屏,容易误读,录屏触点和熄屏行为,厂商录屏设置,"System / record_screen_touch
+System / record_screen_continue_off",第二项名称包含 continue，常规路径中 1 却表示熄屏停止录制。实际行为还取决于启动方式。,RecordActivity · MyApplication · RecordscreenService.CallWatcherReceiver
+E01,桌面与推荐,机型限制,负一屏的 Google Discover,桌面设置 → 负一屏。国行菜单移除了三选一页面,"应用私有 / custom_page_selection
+应用私有 / custom_page2
+桌面资源 / config_show_google_miboard
+桌面资源 / config_show_miboard",布局保留 0 关闭、1 智汇屏、2 Google Discover。国行桌面移除选择页并限制访问，Google 选项另受资源配置约束。,LauncherSettingsFragment.onCreate · CustomPageSelectionLayoutActivity · resource.j.f0
+E02,桌面与推荐,机型限制,底栏 Google 搜索和桌面旋转,桌面布局资源,"桌面资源 / config_show_search_bar_in_hotseat
+桌面资源 / config_support_rotation",底栏搜索和桌面旋转由桌面资源控制。底栏还要求系统提供相应 Google 特性，同名系统设置不能替代资源配置。,x4.t · com.zte.mifavor.launcher.resource
+E03,桌面与推荐,机型限制,AI 桌面,桌面设置中的 AI 桌面项,"能力缓存 / zte_feature_enable_ai_future_launcher_screen
+Global / ai_future_screen_enabled
+Global / net_force_show_ai_future_screen
+Global / net_show_launcher_settings_ai_future_screen_switch",第二项由桌面计算后写回。后两项远端标志只接受字符串 true，且先要通过厂商能力检查。,AIFutureWidgetUtils.x / G / g / I / J · LauncherSettingsFragment.c0 / k0
+E04,桌面与推荐,机型限制,魔姬建议卡片,个人智能体设置聚合页面,"能力缓存 / zte_feature_ai_suggest_widget
+Global / personal_agent_widget_main_setting",厂商能力关闭时设置搜索会返回空。卡片偏好只识别字符串 true。,SuggestSearchIndexablesProvider.queryRawData · MainSettingsLocalDataSource · SettingUtils
+E05,桌面与推荐,条件显示,应用建议与个性化推荐,魔方 AI⁺ → 应用建议 → 关于 → 个性化推荐,"应用私有 / suggest_total_switch_state
+应用私有 / recommend_services_switch_state
+应用私有 / personal_recommend_status",三项缺省开启，总开关会影响推荐服务。第三项在「关于」内，离开页面才保存。,com.zte.mifavor.suggest.settings.SettingsAty · AboutAty · R0.q
+E06,桌面与推荐,容易误读,魔姬话题推荐的两个同名键,魔姬设置 → 个性化话题推荐，个人智能体另读同名偏好,"System / zte_aiassistant_personalized_topic_recommend
+Global / zte_aiassistant_personalized_topic_recommend",魔姬设置写 System，个人智能体首页读 Global。未发现自动同步，后者关闭时仍可能生成不依赖画像的推荐。,SettingsPageActivity.e2 · SettingUtils · HomeRecManager.HomeRecTask.run
+E07,桌面与推荐,日常开关,两个改进计划,魔姬助手 → 设置 → 关于 → 改进计划，个人智能体另有偏好,"System / ai_improve
+Global / user_improve_plan",魔姬和个人智能体各有独立的改进计划，开关值无法证明数据实际收集或传输情况。,AboutMeActivity · ImproveSettingsActivity · MainSettingsLocalDataSource
+E08,桌面与推荐,状态记录,智能体的消息分析标志,应用初始化和推荐逻辑中的内部标记,Global / is_analysis_message_for_personal_agent,个人智能体初始化时会写 true，边栏另查推荐能力。该标志不能证明是否处理过具体消息。,PersonalAgentApplication.onCreate · RecommendManager.isAnalysisMsgEnable · RecommendProvider.handleRecommendAi
+E09,桌面与推荐,容易误读,桌面下滑与底部下滑,桌面设置 → 桌面下滑，系统底部手势另计,"应用私有 / settings_preference_key_slide_to_open_what
+Secure / swipe_bottom_to_notification_enabled",国行桌面下滑偏好默认 0 打开顶部面板，1 为搜索。底部下滑通知使用独立的 Secure 值。,LauncherSettingsFragment.a0 / d0 / i0 · RecentsAnimationDeviceState
+E10,桌面与推荐,容易误读,桌面和锁屏双击息屏,双击息屏偏好,"System / zgesture_double_tap_to_sleep
+Secure / double_tap_to_sleep",桌面与锁屏均读取第一项，单看名称相近的原生参数容易误判。,RecentsAnimationDeviceState.getDoubleTapToScreenOffState · MfvKeyguardFeature.onDoubleTap
+E11,桌面与推荐,条件显示,最近任务样式与解锁动画,桌面设置 → 最近任务样式、解锁动画,"应用私有 / settings_preference_key_recent_style
+Global / launcher_unlock_animation
+应用私有 / settings_preference_key_unlock_animation",最近任务 1 为标准，2 为宫格，入口受资源限制。解锁动画还受桌面私有偏好影响。,RecentAppStyleActivity.init / q0 / r0 · LauncherSettingsFragment.d · MfvKeyguardFeature
+E12,桌面与推荐,条件显示,全局搜索推荐与历史,全局搜索 → 设置,"应用私有 / settings_item_app_suggestion
+应用私有 / settings_item_search_history
+应用私有 / settings_item_search_suggestion
+应用私有 / settings_item_banner
+应用私有 / settings_item_weibo
+应用私有 / settings_item_refresh_ring",依次对应应用建议、搜索历史、搜索联想、智能推荐、微博热榜、下拉刷新提示音。实际显示按模式筛选。,SettingsEntranceLayout · SettingsAty.R / Z / b0
+E13,桌面与推荐,条件显示,全局搜索内容与搜索框位置,全局搜索 → 设置 → 搜索显示内容、搜索框位置,"应用私有 / data_type_*
+应用私有 / settings_search_bar_position",可按应用、图库、联系人等来源细分，列表按可用来源筛选。搜索框 0 在顶部，1 在底部。,SettingsResultAty · SettingsAty.d0 / f0 · SearchMainAty.onCreate
+E14,桌面与推荐,日常开关,负一屏新闻的个性化推荐,智汇屏 → 新闻设置 → 个性化推荐,应用私有 / news_settings_item_personal_recommend_switch_state,只影响智汇屏新闻组件。页面未导出，需从智汇屏内部进入。,NewsSettingsAty.S / onPause · miboard.utils.s
+F01,游戏空间,条件显示,游戏里的魔姬语音交互,游戏空间 → 超能基地 → 智能体,"属性 / ro.vendor.feature.zte_feature_game_voice_assist_v2
+Global / game_voice_assist_v2_switch",新版语音交互负责游戏助手部分语音控制，独立于电源键和系统默认助理。,GameAgentActivity.updateVoiceInteractionItem · GameSubAgentController · HaloUtils.q
+F02,游戏空间,隐藏入口,智能体唤醒词、全屏陪伴与反馈,红魔姬 → 智能体设置页,应用私有 / config_aiagent,游戏智能体设置页隐藏唤醒词。游戏窗口模式下还会隐藏全屏陪伴和部分反馈选项，其他页面可能另有入口。,WakeupPanel.initView · AccompanyPanel · FeedbackPanel · ModuleCustomer.AIAgent.isGameAgentWindow
+F03,游戏空间,容易误读,游戏语音唤醒与旧版选项,游戏智能体相关内部选项,"System / VOICE_ASSISTANT_MORA_VOICE_WAKEUP
+Global / wakeup_status_for_gameagent",第一项在部分初始化路径中会自动写为开启。第二项属于旧版低功耗唤醒条件，仅凭缺省状态无法判断游戏语音能否用。,SnapDragonWakeupAction.isEnableWakeup · ModuleCustomer.AIAgent · GameAgentActivity
+F04,游戏空间,日常开关,行为学习,游戏空间 → 超能基地 → 行为学习,"Global / zte_learned_behavior_enable
+属性 / ro.vendor.feature.zte_feature_learned_behavior_x_gravity",用于按玩家操作习惯生成按键方案。其他选项中找不到时，可查看超能基地里的独立入口。,BehaviorLearnedActivity.onResume / onCheckedChanged · MotionCollectionUtils
+F05,游戏空间,日常开关,纤维捕捉器与游戏速记,游戏空间 → 个人中心 → 其他选项 → 纤维捕捉器,Global / nubia_fiber_catcher,系统服务据此判断是否把复制信息交给游戏速记。不能仅凭开关推断剪贴板内容。,FiberCatcherItem · FilerCatcherHelper.startFiberCatcherService
+F06,游戏空间,条件显示,防误触确认提示,游戏空间 → 个人中心 → 系统防误触,"Global / cc_game_mis_operate
+Global / cc_game_mis_operate_ban_toast",「不展示防误触确认提示」默认关。选中状态栏防误触后才展示，且受总开关控制。,FlaseTouchFragment · GameSpaceController.isAntiMisOpBlocked
+F07,游戏空间,日常开关,精简游戏大厅、推荐与速览,游戏空间 → 个人中心 → 其他选项,"Global / db_lite_mode
+Global / db_recommended_content_game
+Global / db_game_quick_info",精简游戏大厅、推荐内容和信息速览的默认值依次为关、开、开。,LiteModeItem · RecommendedContentItem · QuickInfoItem · GameSpaceActivity
+F08,游戏空间,容易误读,游戏空间和游戏助手开启动画,游戏空间 → 个人中心 → 其他选项,"Global / switch_gamespace_start_anim_volume
+Global / db_game_start_animation",第一项名称包含 volume，实际参与游戏空间开启动画判断。游戏助手另用第二项，两项设置页缺省均开。,GameSpaceActivity.isNeedStartAnim · GameAssistLaunchTips · TipsUtils
+F09,游戏空间,条件显示,外设连接弹窗,游戏空间 → 个人中心 → 其他选项,"Global / switch_peri_conn_pop_up_window
+能力缓存 / zte_feature_redmagic_x_gravity_gamepad",依赖 X 引力手柄功能，缺省显示连接弹窗。,PeriConnWinItem.enable · GameOperationDeviceCtrlHelper · LkmMgr.connect
+F10,游戏空间,日常开关,隐藏桌面游戏图标与健康提醒,游戏空间 → 个人中心 → 其他选项,"Global / switch_hide_games_icon
+Global / switch_game_time_remind",隐藏桌面游戏图标默认关，游戏健康提醒默认开。,HideGamesIconItem · TimeRemindItem
+F11,游戏空间,条件显示,同时长按肩键进入游戏空间,游戏空间及系统设置的肩键启动选项,"Global / shoulder_key_launch_gamespace
+属性 / ro.vendor.feature.zte_feature_shoulder_key_launch_gamespace",入口依赖厂商特性，前端对缺失配置采用不同缺省值。不能仅凭字段存在就判定可用。,ShoulderKeyItem.enable · LaunchGameSpaceController · GameShoulderKeysCtrl
+F12,游戏空间,条件显示,PC 串流隐私选项,游戏空间 → 个人中心 → PC 游戏设置,Global / gamespace_streaming_games_privacy_settings,菜单缺省显示设备管理和电脑静音。锁屏、黑屏、自启、静音共用组合值，切勿按独立布尔键解释。,StreamingFragment.init / getPrivacySettings / setPrivacySettings
+G01,散热与电池,条件显示,旁路充电自动联动,电池 → 旁路充电，请使用原厂联动页面,"Global / charge_separation_switch
+Global / charge_separation_auto_switch
+Global / charge_separation_auto_turn_off
+Global / charge_separation_threshold",自动启用会备份、清零并置灰自动关闭项，关回时恢复。应通过原厂联动页面调整。,ChargeSeparationController · SeparationChargeSettingFragmentNew
+G02,散热与电池,日常开关,快充风扇和通话暂停,散热风扇设置,"System / fan_state_of_charging
+System / state_of_calling_off_fan_switch",快充风扇和通话暂停由不同请求控制。通话暂停的读取缺省值为 1。,CoolingFanFragmentTotal · QuickChargeRequest · CallingRequest
+G03,散热与电池,状态记录,风扇手动状态的同名键,散热风扇内部状态,"System / fan_state_of_manual
+Global / fan_state_of_manual
+Global / game_fan_off_on",两张表有同名键，设置页还会判断数值是否大于 0。服务与游戏助手也会更新状态，三个值都不宜当成二值开关。,CoolingFanFragmentTotal · FanController · 游戏助手
+G04,散热与电池,容易误读,散热引导弹窗,游戏、快充、PC 游戏的散热引导,"Global / fan_notice_gamespace
+Global / game_fan_fast_charging_show_dialog
+Global / pc_game_cooling_notice",控制游戏、快充和 PC 游戏的散热引导提示。关闭提示不等同于停用风扇。,GameSpaceTips · QuickChargeTips · PCGameTips
+G05,散热与电池,日常开关,PC 模拟器自动散热,游戏空间 → 个人中心 → PC 游戏设置,Global / gamespace_streaming_games_auto_dissipating,默认开启，独立于串流隐私选项。,StreamingFragment.iniAllPerferences · PCGameRequest.init
+G06,散热与电池,容易误读,普通风扇灯和炫彩灯效,散热风扇 → 风扇灯效，炫彩灯效另有页面,"System / fan_state_of_colorful_light_switch
+Global / dazzling_fan_light_switch
+Global / led_light_dazzling_screen_off_enable
+Global / switch_main_lamp_enable",普通风扇灯与炫彩模式分别处理。后者还涉及总开关和息屏生效条件。,FanLightRequest · DazzlingLightRequest
+G07,散热与电池,条件显示,允许灯效提醒,允许灯效提醒 · cn.nubia.action.COLORFUL_LIGHT_NOTIFY_EFFECT,Global / lighting_notify_effect_enabled,默认关，另有分应用清单。仅确认设置页逻辑，未核实提醒执行端。,NotificationEffectAppsActivity · NotificationEffectAppsStore
+G08,散热与电池,机型限制,液冷自动循环选项,液冷设置中的充电、通话选项,"能力缓存 / zte_feature_hardware_liquid_cooling
+System / liquid_cooling_charging_auto_enable
+System / calling_off_liquid_cooling_switch",充电自动启用和通话暂停的界面缺省值均为 1。实际执行依赖机型能力与硬件节点。,LiquidCoolingSettingFragment · NubiaFeature.isSupportLiquidCooling

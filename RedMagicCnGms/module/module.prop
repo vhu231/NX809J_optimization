@@ -1,0 +1,6 @@
+id=rm_cngms_nx809j
+name=Unlock CN GMS · 红魔 11 Pro+ 独立版
+version=3.9-rm1
+versionCode=1
+author=NX809J contributors | based on Unlock CN GMS by fei-ke
+description=仅适配国行 NX809J 11.5.16。独立只读挂载两份国行 GMS 功能声明文件，无需元模块。可能影响 Google 服务或钱包。停用后完整重启恢复原文件。

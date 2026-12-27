@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">红魔 Gemini 助理</string>
+    <string name="summary">首次解锁后恢复 Google 助理绑定，锁屏时将电源键长按交给原生助理。锁屏可用功能由系统和 Google 决定。魔姬助手作用域仅拦截顶部“拖入询问魔姬”。</string>
+</resources>

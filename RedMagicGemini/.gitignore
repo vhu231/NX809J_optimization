@@ -1,0 +1,9 @@
+/build/
+/dist/
+/local/
+tests/.compiled*/
+*.jks
+*.keystore
+*.p12
+local.properties
+__pycache__/
