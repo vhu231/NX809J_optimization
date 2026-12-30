@@ -20,6 +20,9 @@ import io.github.libxposed.api.XposedModule;
 public final class GeminiModule extends XposedModule {
     private static final String TAG = "RMGemini";
     private static final String SYSTEM_UI = "com.android.systemui";
+    private static final String UI_APP_16 = "com.android.systemui.SystemUIApplication";
+    private static final String UI_APP_17 =
+            "com.android.systemui.application.impl.SystemUIApplicationImpl";
     private static final String MAGIC = "com.zte.aiassistant";
     private static final String ADAPTER = "com.zte.adapt.mifavor.navbar.AssistManagerAdapt";
     private static final String MANAGER = "com.android.systemui.assist.AssistManager";
@@ -44,7 +47,7 @@ public final class GeminiModule extends XposedModule {
                 || !current.equals(param.getPackageName())
                 || !started.compareAndSet(false, true)) return;
         if (MAGIC.equals(current)) {
-            DragFeedBlocker.install(this, param.getClassLoader());
+            DragFeedBlocker.install(this, param.getClassLoader(), param.getApplicationInfo().targetSdkVersion);
             return;
         }
         HookHandle component = null;
@@ -59,12 +62,23 @@ public final class GeminiModule extends XposedModule {
             boolean uninlined = deoptimize(resolved.lookup);
             uninlined &= deoptimize(resolved.selected);
             uninlined &= deoptimize(resolved.start);
+            // On OS 12 the Bundle-only method delegates to a new overload. It is the
+            // overload that calls the OEM adapter and can inline its implementation.
+            if (UI_APP_17.equals(param.getApplicationInfo().className)) {
+                try {
+                    Method caller = resolved.start.getDeclaringClass()
+                            .getDeclaredMethod("startAssist", Context.class, Bundle.class);
+                    uninlined &= caller.getReturnType() == void.class && deoptimize(caller);
+                } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                    uninlined = false;
+                }
+            }
             if (!uninlined) {
                 Log.w(TAG, "Caller deoptimization incomplete. Verify dispatch on this build.");
             }
             // Neither callback changes host behaviour until installation is complete.
             host = resolved;
-            Log.i(TAG, "Hooks registered v1.2 API 102 / SystemUI assist");
+            Log.i(TAG, "Hooks registered v1.3 API 102 / SystemUI assist");
         } catch (Throwable error) {
             host = null;
             uninstall(dispatch);
@@ -74,9 +88,15 @@ public final class GeminiModule extends XposedModule {
         }
         // Optional recovery must not take down the two proven assist hooks.
         try {
-            Class<?> app = Class.forName("com.android.systemui.SystemUIApplication", false, param.getClassLoader());
+            String name = param.getApplicationInfo().className;
+            if (!UI_APP_16.equals(name) && !UI_APP_17.equals(name)) {
+                Log.w(TAG, "Unrecognised SystemUI application. Boot recovery skipped.");
+                return;
+            }
+            Class<?> app = Class.forName(name, false, param.getClassLoader());
             Method create = app.getDeclaredMethod("onCreate");
-            if (create.getReturnType() != void.class) return;
+            if (!Context.class.isAssignableFrom(app) || create.getReturnType() != void.class
+                    || java.lang.reflect.Modifier.isStatic(create.getModifiers())) return;
             hook(create).setId("recover-google-after-unlock")
                     .setExceptionMode(ExceptionMode.PROTECTIVE).intercept(chain -> {
                         Object result = chain.proceed();
@@ -87,6 +107,7 @@ public final class GeminiModule extends XposedModule {
                         }
                         return result;
                     });
+            Log.i(TAG, "Boot recovery registered for " + app.getSimpleName());
         } catch (Throwable error) {
             reportOnce("No boot recovery on this build", error);
         }

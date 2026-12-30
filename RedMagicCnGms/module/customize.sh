@@ -8,7 +8,7 @@ for member in mounts.sh post-fs-data.sh boot-completed.sh; do
 done
 D="$MODPATH"
 . "$D/mounts.sh" || abort "! Could not load checks"
-check_inputs || abort "! Unsafe to proceed ($stage). Use the stock NX809J 11.5.16 files and remove any active original Unlock CN GMS first."
+check_inputs || abort "! Unsafe to proceed ($stage). Check the CN NX809J 11.5.16 or 12.0.18 build, stock files and any active original Unlock CN GMS."
 set_perm "$D/post-fs-data.sh" 0 0 0755 &&
 set_perm "$D/boot-completed.sh" 0 0 0755 &&
 set_perm "$D/mounts.sh" 0 0 0644 &&

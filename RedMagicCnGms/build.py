@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / "dist/Unlock-CN-GMS-3.9-NX809J-KSU-standalone.zip"
+OUTPUT = ROOT / "dist/Unlock-CN-GMS-3.9-rm2-NX809J-KSU-standalone.zip"
 SOURCE_SHA = "82930844abcb3b8f735bf83da8c07d86c41c0180b57a68dc4a6bf6e542b000dd"
 STOCK_SHA = "2fb97a36831b8d03c598e5f4e7851942b859acab616a5c5afa0ee336ce6f04e6"
 OUTPUT_SHA = "c86bc59e61a82fa972c79ad290b65b4bcf0a29911e9294da5131ba78e0830621"

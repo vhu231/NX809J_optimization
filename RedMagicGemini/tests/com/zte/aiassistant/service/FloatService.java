@@ -12,6 +12,12 @@ public class FloatService {
         return 1;
     }
 
+    public final int N(Intent intent) {
+        calls++;
+        lastIntent = intent;
+        return 1;
+    }
+
     public int onStartCommand(Intent intent, int flags, int startId) {
         return C(intent);
     }

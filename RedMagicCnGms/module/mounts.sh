@@ -42,12 +42,18 @@ stock_pair() {
     file_ok "$SYS" "$ORIGINAL" "$SYS_CTX" &&
     file_ok "$VND" "$ORIGINAL" "$VND_CTX"
 }
+supported_firmware() {
+    # These exact SDK/build pairs share the same two reviewed XML files.
+    case "$(/system/bin/getprop ro.build.version.sdk):$(/system/bin/getprop ro.build.version.incremental)" in
+        36:20261020.085611|37:20261215.171119) return 0 ;;
+        *) return 1 ;;
+    esac
+}
 check_inputs() {
     stage=firmware
     [ -x "$BB" ] && [ "$("$BB" id -u)" = 0 ] &&
     [ "$(/system/bin/getprop ro.product.model)" = NX809J ] &&
-    [ "$(/system/bin/getprop ro.build.version.incremental)" = 20261020.085611 ] &&
-    [ "$(/system/bin/getprop ro.build.version.sdk)" = 36 ] &&
+    supported_firmware &&
     [ "$(/system/bin/getprop ro.vendor.mifavor.custom)" = home ] &&
     [ "$(/system/bin/getprop ro.control_privapp_permissions)" = enforce ] &&
     [ "$(/system/bin/getenforce)" = Enforcing ] || return 1

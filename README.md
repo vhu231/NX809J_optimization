@@ -2,19 +2,28 @@
 
 让国行红魔 11 Pro+ 长按电源键时调出 **Gemini 助理浮窗**，保留原厂 ROM。项目还提供亮屏语音唤醒、国行 GMS 适配、系统设置索引和回退工具。
 
-**适配环境**　NX809J 国行 · RedMagicOS 11.5.16 · Android 16 · 构建 `20261020.085611` · 主用户 0。固件、框架和 Google 应用版本不同，行为可能变化。请先阅读[回退与开机救援](docs/recovery.md)，保存到电脑后再操作。
+## 适配环境
 
-[发行页](https://github.com/vhu231/NX809J_optimization/releases/tag/v1.2.0) · [源码包](https://github.com/vhu231/NX809J_optimization/archive/refs/tags/v1.2.0.zip) · [文件校验值](https://github.com/vhu231/NX809J_optimization/releases/download/v1.2.0/SHA256SUMS.txt) · [国行与国际版差异](docs/voice-and-rom.md)
+| 国行 NX809J 主用户 0 | Android | 构建 | Hey Google 对应的 Google 应用 |
+|---|---|---|---|
+| RedMagicOS 12.0.18 | 17（API 37） | `20261215.171119` | `17.88.13.ve.arm64` |
+| RedMagicOS 11.5.16 | 16（API 36） | `20261020.085611` | `17.86.10.ve.arm64` |
+
+请先将[回退与开机救援](docs/recovery.md)保存到电脑，再按模块说明操作。Google 应用版本限制针对语音底包安装。电源键模块独立工作。
+
+[下载 v1.3.0 三个模块及校验清单](https://github.com/vhu231/NX809J_optimization/releases/tag/v1.3.0) · [历史版本](https://github.com/vhu231/NX809J_optimization/releases) · [国行与国际版差异](docs/voice-and-rom.md) · [构建方法](#校验与构建)
+
+**从 Android 16 升级的用户**请先检查 `last-stage`。旧 ZIP 遇到新固件记录 `skipped_firmware` 是正常的保护行为。不要把旧权限文件装回新系统。请按下表确认模块各自的版本，[v1.2.0 发行页](https://github.com/vhu231/NX809J_optimization/releases/tag/v1.2.0)内的二进制文件只适用于旧适配环境。
 
 ## 按需求选择模块
 
 只想长按电源键唤起 Gemini，先看第一行。三个模块可分别停用，无需全部安装。
 
-| 需求 | 模块与使用说明 | 下载 |
+| 需求 | 模块与说明 | 构建文件 |
 |---|---|---|
-| 电源键唤起 Gemini、恢复丢失的 Google 绑定、可选屏蔽顶部「拖入询问魔姬」 | [红魔 Gemini 助理 1.2.0](RedMagicGemini/README.md) · 需要支持 libxposed API 102 的框架 | [APK](https://github.com/vhu231/NX809J_optimization/releases/download/v1.2.0/RedMagicGemini-1.2.0-api102.apk) |
-| 已有 Google 和 Gemini，Voice Match 提示设备不适用，缺专用热词权限 | [RedMagic Hey Google 1.0.1](RedMagicHeyGoogle/README.md) · KernelSU，需自备匹配的 Google 底包 | [ZIP](https://github.com/vhu231/NX809J_optimization/releases/download/v1.2.0/RedMagic-HeyGoogle-NX809J-1.0.1-KSU.zip) |
-| 调整国行的两项 GMS 功能声明 | [Unlock CN GMS 3.9-rm1 独立版](RedMagicCnGms/README.md) · KernelSU，参考 fei-ke 的 v3.9 | [ZIP](https://github.com/vhu231/NX809J_optimization/releases/download/v1.2.0/Unlock-CN-GMS-3.9-NX809J-KSU-standalone.zip) |
+| 电源键唤起 Gemini、恢复空绑定、可选拦截「拖入询问魔姬」 | [红魔 Gemini 助理 1.3.0](RedMagicGemini/README.md) · libxposed API 102 | `RedMagicGemini-1.3.0-api102.apk` |
+| 缺少亮屏热词权限 | [RedMagic Hey Google 1.1.0](RedMagicHeyGoogle/README.md) · KernelSU | `RedMagic-HeyGoogle-NX809J-1.1.0-KSU.zip` |
+| 调整两项国行 GMS 功能声明 | [Unlock CN GMS 3.9-rm2](RedMagicCnGms/README.md) · KernelSU，参考 fei-ke 的 v3.9 | `Unlock-CN-GMS-3.9-rm2-NX809J-KSU-standalone.zip` |
 
 ### 电源键与锁屏
 
@@ -27,8 +36,8 @@
 ### 语音唤醒与 GMS
 
 - 在仓库根目录用 PowerShell 运行 `.\tools\Check-HeyGoogle.ps1 -Hardware` 可通过普通 ADB 只读检查助理、权限和硬件服务。脚本不录音、不发送按键。字段解释见[语音诊断](docs/voice-and-rom.md)。
-- 两个 ZIP 均按 KernelSU 3.3.1 早期启动环境开发，直接挂载只读副本，无需 Meta Module。请逐个核对安装条件。不要叠加修改同一文件的模块。
-- **Hey Google 公开 ZIP 不含 Google APK。** 请按[离线提取步骤](RedMagicHeyGoogle/tools/README.md)准备 EA 11.0.12MR2 的原签名底包，放到手机内部存储的 `Download/NX809J-Velvet.apk`。安装器还会核对已安装的 Google 17.86.10.ve.arm64 分包和原厂配置。
+- 两个 ZIP 支持已核对的 KernelSU 3.3.1 和 3.3.2 早期启动环境，直接挂载只读副本，无需 Meta Module。请逐个核对安装条件。不要叠加修改同一文件的模块。
+- **Hey Google 公开 ZIP 不含 Google APK。** 请按[离线提取步骤](RedMagicHeyGoogle/tools/README.md)准备 EA 11.0.12MR2 的原签名底包，放到手机内部存储的 `Download/NX809J-Velvet.apk`。旧版同 ID 模块目录中若仍有完全匹配的底包，安装器可直接复用。当前四个 Google 分包及原厂权限文件需与对应版本一致。
 - 预装身份可能使 Google 应用额外获得 `WRITE_SETTINGS` 等权限。请先查看[权限与回退说明](RedMagicHeyGoogle/README.md)。系统改动可能影响 Google 钱包等服务，无法保证安全检查结果。
 - 亮屏识别仍需本人完成 Voice Match。本项目没有增加息屏软件常听，也未验证硬件息屏唤醒可用。
 
@@ -43,7 +52,7 @@
 
 ## 校验与构建
 
-下载后可用 `Get-FileHash -Algorithm SHA256 <文件路径>` 与[发行清单](https://github.com/vhu231/NX809J_optimization/releases/download/v1.2.0/SHA256SUMS.txt)逐项核对。公开 APK 的签名证书 SHA-256 如下。
+下载后可用 `Get-FileHash -Algorithm SHA256 <文件路径>` 与对应发行版提供的校验清单逐项核对。公开 APK 的签名证书 SHA-256 如下。
 
 ```text
 f310d18e86ba1bf7da90cc9dff86fa4d9d931aab85e42344cac25132346f09d7
@@ -55,6 +64,7 @@ Windows 下使用 PowerShell 7.2+ 和 Python 3.11+。APK 另需 JDK 17、Android
 .\RedMagicGemini\build.ps1
 .\RedMagicGemini\tests\power.tests.ps1
 .\RedMagicGemini\tests\repair.tests.ps1
+python -B -m unittest discover -s RedMagicGemini/tests -p test_compat.py -v
 python -B RedMagicHeyGoogle/build.py
 python -B -m unittest discover -s RedMagicHeyGoogle/tests -v
 python -B RedMagicCnGms/build.py
@@ -63,6 +73,6 @@ python -B -m unittest discover -s RedMagicCnGms/tests -v
 .\tests\Disable-RedMagicTestModules.tests.ps1
 ```
 
-两组 KernelSU 测试还支持 Linux 隔离环境。依赖和可选输入见各模块的 README。公开版经过离线构建、静态检查和模拟测试，原测试版在目标设备上验证过锁屏长按与亮屏语音。公开重签 APK 和调整过安装流程的 ZIP 尚未重新整套装机验证。
+两组 KernelSU 测试还支持 Linux 隔离环境。依赖和可选输入见各模块的 README。接口匹配、模拟测试和隔离挂载不能代替手机首次重启验收。建议检查 Google 绑定、桌面和锁屏浮窗、魔姬自身入口、亮屏语音响应以及两个模块的启动记录。
 
 提交问题时请只提供必要的固件版本和已脱敏的报错。请勿上传 ADB 地址、设备备份、账号数据、签名私钥或第三方应用安装包。

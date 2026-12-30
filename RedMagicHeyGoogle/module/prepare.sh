@@ -35,7 +35,7 @@ original_policy() {
     "$BB" sha256sum "$P"/*.xml | "$BB" grep -v '/privapp-permissions-google-product.xml$' | "$BB" sort | "$BB" sha256sum
 }
 original_tree() {
-    [ "$(original_apps)" = "a4c9e0342761c51e88e5a4318480263d107221ef8d1cf27f04d8cbcfc783b09a  -" ] &&
+    [ "$(original_apps)" = "$APPS_SHA  -" ] &&
     [ "$(original_policy)" = "d2552656589c040b570dfa08480d94a0fc463840f9a1cd32f5938c90fc7bf62c  -" ] &&
     [ "$("$BB" ls -1A "$P" | "$BB" sort | "$BB" sha256sum)" = "3cf9326aa3e2abfd8dac3550f8ab24d72a8145b2b65b365fa654140c8e2d9c8b  -" ]
 }
@@ -87,12 +87,13 @@ preflight() {
     stage=firmware
     [ "$(/system/bin/id -u)" = 0 ] && [ -x "$BB" ] &&
     [ "$(/system/bin/getprop ro.product.model)" = NX809J ] &&
-    [ "$(/system/bin/getprop ro.build.version.incremental)" = 20261020.085611 ] &&
+    select_firmware &&
     [ "$(/system/bin/getprop ro.vendor.mifavor.custom)" = home ] &&
     [ "$(/system/bin/getprop ro.control_privapp_permissions)" = enforce ] &&
     [ "$(/system/bin/getenforce)" = Enforcing ] || return 1
     stage=layout
-    [ ! -e /data/adb/metamodule ] && [ ! -e "$A/Velvet" ] &&
+    [ ! -e /data/adb/metamodule ] && [ ! -L /data/adb/metamodule ] &&
+    [ ! -e "$A/Velvet" ] && [ ! -L "$A/Velvet" ] &&
     [ ! -e /system/priv-app/Velvet ] && [ ! -e /system_ext/priv-app/Velvet ] &&
     pristine_mounts && label_ok "$A" 755 && label_ok "$P" 755 &&
     label_ok "$P/$X" 644 && hash_ok "$P/$X" "$STOCK_SHA" && original_tree || return 1

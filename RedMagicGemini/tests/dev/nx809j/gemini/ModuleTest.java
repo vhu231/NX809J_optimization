@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.util.Log;
 
 import com.android.systemui.SystemUIApplication;
+import com.android.systemui.application.impl.SystemUIApplicationImpl;
 import com.android.systemui.assist.AssistManager;
 import com.zte.adapt.mifavor.navbar.AssistManagerAdapt;
 import com.zte.aiassistant.provider.DragDropContentProvider;
@@ -45,7 +46,9 @@ public final class ModuleTest {
     public static void main(String[] args) throws Exception {
         ModuleTest tests = new ModuleTest();
         tests.installation();
+        tests.newSystemUI();
         tests.assistantScope();
+        tests.magicCoexistence();
         tests.components();
         tests.triggers();
         tests.guards();
@@ -111,6 +114,114 @@ public final class ModuleTest {
         check("effective component hook without deoptimization", !f.dispatch() && f.adapter.originalStarts == 0);
         f.manager.lookup = () -> f.adapter.originalInfo;
         check("inlined OEM component without deoptimization", f.dispatch() && f.adapter.originalStarts == 1);
+    }
+
+    private void newSystemUI() throws NoSuchMethodException {
+        Method onCreate17 = SystemUIApplicationImpl.class.getDeclaredMethod("onCreate");
+        HookRuntime modern = new HookRuntime(UI);
+        modern.app.className = SystemUIApplicationImpl.class.getName();
+        modern.app.targetSdkVersion = 37;
+        modern.ready(UI);
+        modern.ready(UI);
+        check("new app only", modern.registrations == 3
+                && modern.hooks.keySet().equals(Set.of(info, start, onCreate17)));
+        check("both call sites deoptimized", modern.deoptimized.size() == 4
+                && modern.deoptimized.containsAll(runtime.deoptimized)
+                && modern.deoptimized.contains(AssistManager.class.getDeclaredMethod(
+                        "startAssist", Context.class, Bundle.class)));
+        Fixture f = new Fixture(modern);
+        f.args.putString("mfv_type", COMMAND);
+        f.args.putInt("invocation_type", 6);
+        check("new UI desktop", !f.dispatch());
+        f.context.keyguard.deviceLocked = true;
+        check("new UI power after unlock", !f.dispatch());
+        f.args.putString("mfv_type", "voicekey_on_lockscreen");
+        check("leave lockscreen voice key alone", f.dispatch());
+        f.args.putString("mfv_type", COMMAND);
+        f.selected = new ComponentName(ASSISTANT, "ChosenAssistant");
+        check("respect changed assistant on new UI", f.dispatch());
+
+        HookRuntime unknown = new HookRuntime(UI);
+        unknown.app.className = "com.android.systemui.UnknownApplication";
+        unknown.ready(UI);
+        check("no guessed boot hook", unknown.hooks.keySet().equals(Set.of(info, start)));
+        HookRuntime partial = new HookRuntime(UI);
+        partial.app.className = modern.app.className;
+        partial.rejectHook = onCreate17;
+        partial.ready(UI);
+        check("new UI recovery optional", partial.hooks.keySet().equals(Set.of(info, start)));
+        HookRuntime noOverload = new HookRuntime(UI);
+        noOverload.app.className = modern.app.className;
+        noOverload.rejectDeoptimization = AssistManager.class.getDeclaredMethod(
+                "startAssist", Context.class, Bundle.class);
+        noOverload.ready(UI);
+        check("optional caller failure preserves assist and recovery hooks",
+                noOverload.hooks.keySet().equals(modern.hooks.keySet())
+                && noOverload.deoptimized.equals(runtime.deoptimized));
+
+        if (Boolean.getBoolean("test.alreadyUnlocked")) {
+            SystemUIApplicationImpl runningApp = new SystemUIApplicationImpl();
+            modern.invoke(onCreate17, runningApp);
+            check("SystemUI restart schedules immediately without a broadcast",
+                    runningApp.creations == 1 && runningApp.receiver == null
+                    && android.os.Handler.delays.equals(java.util.List.of(1200L, 8000L, 30000L)));
+            return;
+        }
+
+        SystemUIApplicationImpl secondary = new SystemUIApplicationImpl();
+        secondary.user.owner = false;
+        modern.invoke(onCreate17, secondary);
+        check("secondary user untouched", secondary.creations == 1
+                && secondary.receiver == null && android.os.Handler.delays.isEmpty());
+        SystemUIApplicationImpl app = new SystemUIApplicationImpl();
+        app.user.unlocked = false;
+        modern.invoke(onCreate17, app);
+        android.content.BroadcastReceiver listener = app.receiver;
+        check("onCreate reaches stock application exactly once", app.creations == 1);
+        check("first unlock receiver only", listener != null && app.receiverFlags == 4
+                && app.filter.actions.equals(Set.of("android.intent.action.USER_UNLOCKED",
+                                                   "android.intent.action.BOOT_COMPLETED")));
+        listener.onReceive(app, new Intent("android.intent.action.BOOT_COMPLETED"));
+        check("no scheduling while boot locked", app.receiver == listener
+                && android.os.Handler.delays.isEmpty());
+        app.user.unlocked = true;
+        listener.onReceive(app, new Intent("android.intent.action.USER_UNLOCKED"));
+        listener.onReceive(app, new Intent("android.intent.action.BOOT_COMPLETED"));
+        check("unregister and schedule one finite series", app.receiver == null
+                && android.os.Handler.delays.equals(java.util.List.of(1200L, 8000L, 30000L)));
+    }
+
+    private void magicCoexistence() throws NoSuchMethodException {
+        Method newCall = FloatService.class.getDeclaredMethod("N", Intent.class);
+        for (int sdk : new int[]{35, 37}) {
+            HookRuntime magic = new HookRuntime(ASSISTANT);
+            magic.app.targetSdkVersion = sdk;
+            magic.ready(ASSISTANT);
+            Method dispatcher = sdk == 37 ? newCall : serviceCall;
+            check("only matching Magic hooks for target " + sdk,
+                    magic.hooks.keySet().equals(Set.of(providerCall, dispatcher)));
+            FloatService service = new FloatService();
+            check("only intercept exact feed", Integer.valueOf(2).equals(
+                    magic.invoke(dispatcher, service, new Intent(FEED))) && service.calls == 0);
+            for (String suffix : new String[]{"ai_entry_outer", "change_Companionship",
+                    "close_digital_human", "close_digital_human_care", "deal_audio_conflict",
+                    "feedback_cai", "hide_all", "open_digital_human", "open_digital_human_care",
+                    "quit_window", "remove_window", "remove_window_with_animation", "restore_window",
+                    "start_service", "start_window", "video_rtc", "window_add_camera_no_callback_picture",
+                    "window_add_camera_picture", "window_add_circle_picture", "window_add_doc",
+                    "window_add_picture", "window_add_picture_with_question", "window_add_text",
+                    "window_none_doc", "window_send_text_question", "window_show_tip", "window_drag_feed.extra"}) {
+                Intent request = new Intent("com.zte.ai.chat.action." + suffix);
+                int before = service.calls;
+                check("allow " + sdk + " Magic action " + suffix,
+                        Integer.valueOf(1).equals(magic.invoke(dispatcher, service, request))
+                        && service.calls == before + 1 && service.lastIntent == request);
+            }
+        }
+        HookRuntime unknown = new HookRuntime(ASSISTANT);
+        unknown.app.targetSdkVersion = 38;
+        unknown.ready(ASSISTANT);
+        check("no obfuscated dispatch guess", unknown.hooks.keySet().equals(Set.of(providerCall)));
     }
 
     private void assistantScope() throws NoSuchMethodException {

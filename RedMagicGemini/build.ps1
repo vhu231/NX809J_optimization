@@ -73,7 +73,7 @@ try {
     $sign = Join-Path $bt 'apksigner.bat'
     $job = Join-Path 'build' ('run-' + [Guid]::NewGuid().ToString('N').Substring(0,10))
     $main = 'app\src\main'
-    $dest = 'dist\RedMagicGemini-1.2.0-api102.apk'
+    $dest = 'dist\RedMagicGemini-1.3.0-api102.apk'
     New-Item -ItemType Directory -Path 'build\deps','dist',"$job\classes","$job\tests","$job\dex" -Force | Out-Null
     $api = Get-CompileApi
     $sources = @(Get-ChildItem -LiteralPath "$main\java" -File -Recurse -Filter '*.java' | Select-Object -ExpandProperty FullName)
@@ -81,6 +81,7 @@ try {
     Invoke-CheckedTool 'javac' (@('--release','8','-encoding','UTF-8','-cp',"$android;$api",'-d',"$job\classes") + $sources)
     Invoke-CheckedTool 'javac' (@('--release','17','-encoding','UTF-8','-cp',"$job\classes;$api;$android",'-d',"$job\tests") + $tests)
     Invoke-CheckedTool 'java' @('-ea','-cp',"$job\tests;$job\classes;$api;$android",'dev.nx809j.gemini.ModuleTest')
+    Invoke-CheckedTool 'java' @('-ea','-Dtest.alreadyUnlocked=true','-cp',"$job\tests;$job\classes;$api;$android",'dev.nx809j.gemini.ModuleTest')
     Invoke-CheckedTool 'java' @('-ea','-cp',"$job\tests;$job\classes;$api;$android",'dev.nx809j.gemini.BindingRecoveryTest')
     Invoke-CheckedTool $aapt @('compile','--dir',"$main\res",'-o',"$job\resources.zip")
     Invoke-CheckedTool $aapt @('link','-o',"$job\base.apk",'-I',$android,'--manifest',"$main\AndroidManifest.xml","$job\resources.zip")

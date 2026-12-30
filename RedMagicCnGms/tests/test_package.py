@@ -19,7 +19,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = runpy.run_path(str(ROOT / "build.py"))
-PACKAGE = ROOT / "dist/Unlock-CN-GMS-3.9-NX809J-KSU-standalone.zip"
+PACKAGE = ROOT / "dist/Unlock-CN-GMS-3.9-rm2-NX809J-KSU-standalone.zip"
 ORIGINAL_SHA = "82930844abcb3b8f735bf83da8c07d86c41c0180b57a68dc4a6bf6e542b000dd"
 STOCK_SHA = "2fb97a36831b8d03c598e5f4e7851942b859acab616a5c5afa0ee336ce6f04e6"
 RESULT_SHA = "c86bc59e61a82fa972c79ad290b65b4bcf0a29911e9294da5131ba78e0830621"
@@ -47,6 +47,7 @@ def reference_output(raw):
 
 class SourceTests(unittest.TestCase):
     def test_offline_build_and_optional_reference(self):
+        self.assertEqual(BUILDER["OUTPUT"], PACKAGE)
         self.assertEqual(BUILDER["SOURCE_SHA"], ORIGINAL_SHA)
         with patch.dict(os.environ, {"UNLOCK_CN_GMS_ORIGINAL": str(PACKAGE)}):
             with self.assertRaisesRegex(ValueError, "Different source ZIP"):
@@ -136,7 +137,8 @@ class PackageTests(unittest.TestCase):
             props[name] = value.strip()
         self.assertEqual(props["id"], "rm_cngms_nx809j")
         self.assertIn("fei-ke", props["author"])
-        self.assertGreater(int(props["versionCode"]), 0)
+        self.assertEqual(props["version"], "3.9-rm2")
+        self.assertEqual(props["versionCode"], "2")
         for field in ("name", "version", "author", "description"):
             self.assertTrue(props[field])
 
@@ -156,6 +158,18 @@ class PackageTests(unittest.TestCase):
         self.assertLess(early.index("early_boot || exit"), early.index("if mount_pair;"))
         self.assertLess(early.index("check_inputs;"), early.index("if mount_pair;"))
         self.assertIn("elif rollback_pair;", early)
+
+    def test_firmware_pairs_checked_at_install_and_boot(self):
+        mounts = self.zip.read("mounts.sh").decode()
+        self.assertIn('$(/system/bin/getprop ro.product.model)" = NX809J', mounts)
+        self.assertIn('$(/system/bin/getprop ro.vendor.mifavor.custom)" = home', mounts)
+        self.assertIn('$(/system/bin/getprop ro.build.version.sdk):'
+                      '$(/system/bin/getprop ro.build.version.incremental)', mounts)
+        self.assertIn("36:20261020.085611|37:20261215.171119) return 0 ;;", mounts)
+        self.assertIn("*) return 1 ;;", mounts)
+        self.assertIn("supported_firmware &&", mounts.split("check_inputs() {", 1)[1])
+        for name in ("customize.sh", "post-fs-data.sh"):
+            self.assertIn("check_inputs", self.zip.read(name).decode())
 
     def test_xml_exactly_matches_previous_module(self):
         for target in TARGETS:
@@ -202,13 +216,14 @@ class PackageTests(unittest.TestCase):
             for line in self.zip.read(name).decode().splitlines()
             if not line.lstrip().startswith("#")
         )
-        for token in ("NX809J", "20261020.085611", "com.fei_ke.unlockcngms", STOCK_SHA, RESULT_SHA,
+        for token in ("NX809J", "20261020.085611", "20261215.171119", "com.fei_ke.unlockcngms", STOCK_SHA, RESULT_SHA,
                       "u:object_r:system_file:s0", "u:object_r:vendor_configs_file:s0",
                       "sys.boot_completed", "init.svc.zygote", "ro.vendor.mifavor.custom", "Enforcing"):
             with self.subTest(token=token):
                 self.assertIn(token, scripts)
         self.assertRegex(scripts, r"\bumount\b")
         self.assertNotRegex(scripts, r"\b(?:setenforce|resetprop|setprop|overlayfs)\b|(?:-t\s+overlay)\b")
+        self.assertNotRegex(scripts, r"com\.zte\.aiassistant|\b(?:settings|pm|cmd|am|appops)\b")
 
 
 if __name__ == "__main__":

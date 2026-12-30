@@ -1,5 +1,6 @@
 package dev.nx809j.gemini;
 
+import android.content.pm.ApplicationInfo;
 import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedInterface.Chain;
 import io.github.libxposed.api.XposedInterface.HookBuilder;
@@ -26,22 +27,28 @@ final class HookRuntime {
     final Set<Method> attemptedHooks = new HashSet<>();
     final Set<Method> deoptimized = new HashSet<>();
     Method rejectHook;
+    Method rejectDeoptimization;
     int registrations;
     int deoptimizationAttempts;
     boolean failDeoptimization;
     boolean deoptimizationSupported = true;
+    final ApplicationInfo app = new ApplicationInfo();
 
     HookRuntime(String process) {
         this(process, false);
     }
 
     HookRuntime(String process, boolean systemServer) {
+        app.targetSdkVersion = process.equals("com.zte.aiassistant") ? 35 : 36;
+        app.className = "com.android.systemui.SystemUIApplication";
         XposedInterface framework = proxy(XposedInterface.class, (p, m, a) -> switch (m.getName()) {
             case "getApiVersion" -> XposedInterface.API_102;
             case "hook" -> builder((Method) a[0]);
             case "deoptimize" -> {
                 deoptimizationAttempts++;
-                if (failDeoptimization) throw new IllegalStateException("test deoptimization failure");
+                if (failDeoptimization || a[0].equals(rejectDeoptimization)) {
+                    throw new IllegalStateException("test deoptimization failure");
+                }
                 yield deoptimizationSupported && deoptimized.add((Method) a[0]);
             }
             case "log" -> null;
@@ -58,6 +65,7 @@ final class HookRuntime {
     void ready(String packageName) {
         module.onPackageReady(proxy(PackageReadyParam.class, (p, m, a) -> switch (m.getName()) {
             case "getPackageName" -> packageName;
+            case "getApplicationInfo" -> app;
             case "getClassLoader", "getDefaultClassLoader" -> getClass().getClassLoader();
             case "isFirstPackage" -> true;
             default -> throw new AssertionError(m);

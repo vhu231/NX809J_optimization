@@ -11,7 +11,8 @@ import tempfile
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parents[1]
-DIST = HERE / "dist/Unlock-CN-GMS-3.9-NX809J-KSU-standalone.zip"
+DIST = HERE / "dist/Unlock-CN-GMS-3.9-rm2-NX809J-KSU-standalone.zip"
+PROFILES = (("36", "20261020.085611"), ("37", "20261215.171119"))
 MOD = "/data/adb/modules/rm_cngms_nx809j"
 SYS = "/system/etc/permissions/services.cn.google.xml"
 VND = "/vendor/etc/permissions/cn.google.services.xml"
@@ -29,14 +30,18 @@ def run(*args, **opts):
 
 def driver():
     require(os.getuid() != 0, "Run with a normal Linux account")
-    with tempfile.TemporaryDirectory(prefix="redmagic-cngms-") as tmp:
-        run("unshare", "--user", "--map-root-user", "--mount", "--propagation",
-            "private", "--pid", "--fork", "--mount-proc", sys.executable,
-            str(Path(__file__).resolve()), tmp, os.readlink("/proc/self/ns/mnt"))
+    for sdk, build in PROFILES:
+        with tempfile.TemporaryDirectory(prefix="redmagic-cngms-") as tmp:
+            run("unshare", "--user", "--map-root-user", "--mount", "--propagation",
+                "private", "--pid", "--fork", "--mount-proc", sys.executable,
+                str(Path(__file__).resolve()), tmp, os.readlink("/proc/self/ns/mnt"), sdk, build)
 
 
 def isolated():
     root = Path(sys.argv[1])
+    sdk, build = sys.argv[3:5]
+    require((sdk, build) in PROFILES, "unknown test profile")
+    print("Testing CN NX809J SDK", sdk, "build", build)
     require(os.getuid() == 0 and os.getpid() == 1 and
             os.readlink("/proc/self/ns/mnt") != sys.argv[2], "missing isolation")
     require(root.parent == Path(tempfile.gettempdir()) and
@@ -71,10 +76,10 @@ def isolated():
 
     executable("getprop", """
 case "$1" in
-ro.product.model) echo NX809J ;;
-ro.build.version.incremental) echo "${BUILD_TEST:-20261020.085611}" ;;
-ro.build.version.sdk) echo 36 ;;
-ro.vendor.mifavor.custom) echo home ;;
+ro.product.model) echo "$MODEL_TEST" ;;
+ro.build.version.incremental) echo "$BUILD_TEST" ;;
+ro.build.version.sdk) echo "$SDK_TEST" ;;
+ro.vendor.mifavor.custom) echo "$REGION_TEST" ;;
 ro.control_privapp_permissions) echo enforce ;;
 sys.boot_completed) echo "${COMPLETE:-0}" ;;
 init.svc.zygote) echo "${ZYGOTE:-stopped}" ;;
@@ -112,7 +117,8 @@ set_perm() { [ "$FAIL" != chmod ] && chmod "$4" "$1"; }
 
     def execute(name, expected=0, **more):
         env = {"PATH": "/bin:/system/bin", "DIR": MOD, "MODPATH": MOD,
-               "BOOTMODE": "true", "KSU": "true", **more}
+               "BOOTMODE": "true", "KSU": "true", "MODEL_TEST": "NX809J", "REGION_TEST": "home",
+               "SDK_TEST": sdk, "BUILD_TEST": build, **more}
         result = subprocess.run(["/usr/sbin/chroot", root, BB, "ash", name],
                                 env=env, text=True, capture_output=True)
         require(result.returncode == expected, (name, result, more))
@@ -136,8 +142,19 @@ set_perm() { [ "$FAIL" != chmod ] && chmod "$4" "$1"; }
         require(current == value, (value, current))
         print("PASS", current)
 
-    for args in ({"FAIL": "chmod"}, {"BUILD_TEST": "different"}, {"KSU": "false"},
-                 {"KSU_LATE_LOAD": "1"}):
+    other_build = next(code for api, code in PROFILES if api != sdk)
+    bad_firmware = ({"BUILD_TEST": other_build}, {"BUILD_TEST": build + "0"},
+                    {"BUILD_TEST": ""}, {"SDK_TEST": ""}, {"SDK_TEST": "38"},
+                    {"MODEL_TEST": "NX809J-EEA"}, {"REGION_TEST": "abroad"})
+    for args in bad_firmware:
+        execute("/install", 41, **args)
+        execute(hook, **args)
+        stage("skipped_firmware")
+        require(not loc(MOD + "/pending").exists(), "unexpected pending marker")
+        loc(MOD + "/last-stage").unlink()
+        stock()
+    print("PASS installer and early boot reject", len(bad_firmware), "mismatched profiles")
+    for args in ({"FAIL": "chmod"}, {"KSU": "false"}, {"KSU_LATE_LOAD": "1"}):
         execute("/install", 41, **args)
     content = loc(hook).read_bytes()
     loc(hook).unlink()
@@ -145,23 +162,31 @@ set_perm() { [ "$FAIL" != chmod ] && chmod "$4" "$1"; }
     put(hook, content, 0o755)
     execute("/install")
     stock()
-    print("PASS installer and five rejection cases")
+    print("PASS installer and four additional rejection cases")
     for args in ({"ZYGOTE": "running"}, {"COMPLETE": "1"}, {"KSU_LATE_LOAD": "1"}):
         execute(hook, **args)
         stock()
         require(not loc(MOD + "/last-stage").exists(), "unexpected live action")
     print("PASS live Android and late-load guards")
-    execute(hook, BUILD_TEST="other")
-    stage("skipped_firmware")
     put("/data/adb/modules/com.fei_ke.unlockcngms/module.prop", b"id=old\n")
+    execute("/install", 41)
     execute(hook)
     stage("skipped_conflict")
     put("/data/adb/modules/com.fei_ke.unlockcngms/disable", b"")
     saved = loc(VND).read_bytes()
     put(VND, saved + b"\n")
+    execute("/install", 41)
     execute(hook)
     stage("skipped_stock")
     put(VND, saved)
+    replacement = MOD + "/payload/" + Path(SYS).name
+    saved = loc(replacement).read_bytes()
+    put(replacement, saved + b"\n")
+    execute("/install", 41)
+    execute(hook)
+    stage("skipped_payload")
+    stock()
+    put(replacement, saved)
     for failure, code in (("label", "labels"), ("vendor", "vendor"), ("cleanup", "verify")):
         execute(hook, FAIL=failure)
         stage("reverted_" + code)

@@ -1,18 +1,31 @@
-# RedMagic Hey Google 1.0.1
+# RedMagic Hey Google 1.1.0
 
-此 KernelSU 模块为国行 NX809J 上已经使用的 Google 应用提供原签名预装底包和受限的语音权限配置。适用于已经可以使用 Google 和 Gemini、但 Voice Match 提示设备不适用，并且专用热词权限缺失的情况。它不安装 Google 全家桶，不接管电源键，也不提供息屏常听。
+此 KernelSU 模块为国行 NX809J 上已经使用的 Google 应用提供原签名预装底包和受限的语音权限配置。适用于已经可以使用 Google 和 Gemini、但 Voice Match 提示设备不适用且缺少专用热词权限的情况。它不安装 Google 全家桶，不接管电源键，也不提供息屏常听。魔姬助手可以保持启用。此模块不操作魔姬、系统默认助理、拖拽设置或麦克风开关。设备上的其他语音服务仍可能占用麦克风。
 
 ## 先检查兼容性
 
+下列每行是一组完整的适配条件，请使用同一行的系统、Google 应用及四个匹配分包。
+
+| 国行系统 | Android | 构建号 | Google 应用 | 版本码 |
+|---|---|---|---|---|
+| RedMagicOS 11.5.16 | 16 / API 36 | `20261020.085611` | 17.86.10.ve.arm64 | 301855468 |
+| RedMagicOS 12.0.18 | 17 / API 37 | `20261215.171119` | 17.88.13.ve.arm64 | 301859392 |
+
 | 项目 | 条件 |
 |---|---|
-| 系统 | 国行 NX809J，RedMagicOS 11.5.16，Android 16，构建 `20261020.085611`，主用户 0 |
-| 框架 | 按 KernelSU 3.3.1 的早期启动机制开发，禁止晚加载及叠加 Meta Module，保留 SELinux Enforcing 和特权权限强制检查 |
-| 当前 Google 应用 | 用户安装的 `com.google.android.googlequicksearchbox`，17.86.10.ve.arm64，版本码 301855468，四个分包需逐一匹配，已允许录音 |
+| 系统 | 国行 NX809J，主用户 0 |
+| 框架 | 针对 KernelSU 3.3.1 和 3.3.2 的早期启动环境，禁止晚加载及叠加 Meta Module，保留 SELinux Enforcing 和特权权限强制检查 |
+| 当前 Google 应用 | 用户安装的 `com.google.android.googlequicksearchbox`，已允许录音 |
 | 预装底包 | 自备国际版 EA 11.0.12MR2 的原签名 `Velvet.apk`，16.40.23.ve.arm64，版本码 301612602 |
-| 模块 | `rm_gsa_voice`，公开发行文件 `RedMagic-HeyGoogle-NX809J-1.0.1-KSU.zip` |
+| 模块 | `rm_gsa_voice`，公开发行文件 `RedMagic-HeyGoogle-NX809J-1.1.0-KSU.zip` |
 
-安装器按文件摘要核对版本。即使版本名称相同，渠道、分辨率或分包组合不同也会拒绝。不要为通过检查而卸载 Google 更新、改写摘要或强制降级。若已经在使用同 ID 的完整测试版且功能正常，无需重复安装。
+安装器按文件摘要核对版本。即使版本名称相同，渠道、分辨率或分包组合不同也会拒绝。不要为通过检查而卸载 Google 更新、改写摘要或强制降级。已使用旧模块且功能正常的设备无需重复安装。
+
+### 从旧模块升级
+
+系统升级后，如果旧模块记录 `skipped_firmware` 且 Google 已恢复为普通用户应用，请保留旧模块目录。新版安装器只会从同一模块的固定路径 `/data/adb/modules/rm_gsa_voice/view/apps/Velvet/Velvet.apk` 读取可复用底包，核对规范路径、模块 ID、文件大小和 SHA-256。底包合格时可跳过下面的第 3、4 步。新版会重新生成当前固件的权限配置，并再次校验复制后的 APK，不会执行旧脚本。
+
+如果旧挂载仍生效，先在 KernelSU 中停用旧模块并完整重启，确认用户更新和数据保留，再安装新 ZIP。升级后确认新模块启用。旧底包不存在或不合格时，按下面步骤准备下载目录中的文件。
 
 ## 安装
 
@@ -30,6 +43,8 @@
 ~~~
 
 成功后应看到 Google 仍从用户更新包运行，`googleSystemApp` 和 `updatedSystemApp` 为 true，当前匹配版本的 `activeUserApkCount` 为 4，`CAPTURE_AUDIO_HOTWORD` 已获准。检测服务绑定、实际语音响应、息屏能力需分别验证。[语音与固件差异](../docs/voice-and-rom.md)
+
+开机时模块会再次匹配 SDK、构建号、原厂权限表、系统应用目录清单和模块文件。若 `/data/adb/modules/rm_gsa_voice/last-stage` 显示 `skipped_firmware`，说明系统版本组合未通过。若显示 `skipped_layout`，检查原厂文件是否变化，或是否存在冲突挂载。记录为 `boot_completed` 只表示系统完成启动。
 
 ## 挂载和权限影响
 
@@ -55,11 +70,13 @@ python -B build.py
 python -B -m unittest discover -s tests -v
 ~~~
 
-Linux 或 WSL 中可用普通用户运行隔离测试，需要静态 BusyBox、`unshare` 和 `chroot`。第一条检查拒绝安装和启动标记等分支。第二条另需自备对应输入文件，测试实际的安装准备流程。所有文件在临时目录中使用，不连接手机。
+Linux 或 WSL 中可用普通用户运行隔离测试，需要静态 BusyBox、`unshare` 和 `chroot`。第一条检查两套固件组合、拒绝安装和启动标记等分支。第二条根据原厂 XML 的摘要选择对应固件，测试分包核验、异常底包回退、同 ID 原地升级与新权限表的生成。可以分别提供两套文件运行。所有文件在临时目录中使用，不连接手机。
 
 ~~~sh
 python3 -B tests/run_linux.py
 python3 -B tests/run_linux.py --stock /path/to/privapp-permissions-google-product.xml --velvet /path/to/Velvet.apk --splits /path/to/four-apks
 ~~~
 
-完整底包版曾在目标固件上验证。公开版改为从本地读取底包和生成同摘要的权限配置，保留原来的启动挂载逻辑。公开安装器用真实输入做过隔离测试，Android 系统命令和 KernelSU 接口由测试程序模拟。未在手机上重复安装公开版。
+隔离测试模拟 Android 系统命令和 KernelSU 接口。它无法验证实际手机上的 SELinux、开机流程、语音响应或其他应用行为。
+
+另在一台 12.0.18 设备上从旧模块升级，复用了校验通过的底包。重启后 Google 应用保留原来的 17.88.13 四个分包，五项热词相关权限获授，亮屏语音唤醒通过。详见 [Android 17 实机结果](../docs/voice-and-rom.md#android-17-实机结果)。

@@ -32,7 +32,10 @@ function Invoke-RescueAdbShell([string]$RemoteCommand) {
     }
     return ($lines -join [Environment]::NewLine).Trim()
 }
-$guard = '[ "$(getprop ro.product.model)" = NX809J ] && [ "$(getprop ro.build.version.incremental)" = 20261020.085611 ] || exit 30; '
+# The model name alone does not distinguish CN and EA. Check the exact API / build
+# pair before requesting root and once again inside the privileged command.
+$guard = '[ "$(getprop ro.product.model)" = NX809J ] && [ "$(getprop ro.vendor.mifavor.custom)" = home ] || exit 30; ' +
+    'case "$(getprop ro.build.version.sdk):$(getprop ro.build.version.incremental)" in 36:20261020.085611|37:20261215.171119) ;; *) exit 30 ;; esac; '
 if ((Invoke-RescueAdbShell ($guard + 'id -u')) -ne '2000') { throw 'Need Android ADB shell on NX809J.' }
 $mode = if ($Disable) { 'disable' } else { 'read' }
 # Only fixed commands and identifiers go into this string. No device input
@@ -79,7 +82,7 @@ exit "$failed"
 $code = $code.Replace("`r", '')
 if ($code.Contains("'")) { throw 'Unexpected quoting in recovery script.' }
 $remote = $guard + "su -c 'mode=$mode`n$guard`n$code'"
-Write-Host "NX809J 11.5.16 | mode=$mode | no reboot"
+Write-Host "NX809J CN | mode=$mode | no reboot"
 $result = Invoke-RescueAdbShell $remote
 foreach ($id in @('rm_gsa_voice','rm_cngms_nx809j')) {
     $entries = @($result -split '\r?\n' | Where-Object { $_ -cmatch "^$id " })

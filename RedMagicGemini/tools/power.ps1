@@ -1,8 +1,8 @@
 #requires -Version 7.2
 <#
 Use an ordinary ADB shell. This script never installs, restarts or enables a module.
-Status is read-only. Enable is specific to the reviewed NX809J build. Restore uses
-the recorded values, even after a reboot changes the wireless ADB address.
+Status is read-only. Enable and Restore require a reviewed CN build/SDK pair.
+Restore accepts a same-build backup even after the wireless ADB address changes.
 #>
 [CmdletBinding()]
 param(
@@ -21,6 +21,7 @@ $keys=[ordered]@{
 }
 
 function Read-DeviceShell([string]$Command) {
+    $PSNativeCommandUseErrorActionPreference = $false
     $lines = & adb -s $Device shell $Command 2>&1
     $output = ($lines -join [Environment]::NewLine).Trim()
     if ($LASTEXITCODE -ne 0 -or $output -match 'SecurityException|Permission denied|Error while accessing|Failed to set') {
@@ -42,15 +43,25 @@ function Get-KeyNamespace([string]$Name) {
 
 function Get-PowerKey([string]$Name) {
     $v = Read-DeviceShell "$(Get-KeyPrefix $Name) get $(Get-KeyNamespace $Name) $Name"
-    if ($v -notmatch '^(null|[0-9]{1,4})$') { throw "Unexpected setting for $Name" }
+    if ($v -cnotmatch '^(null|[0-9]{1,4})\z') { throw "Unexpected setting for $Name" }
     return $v
 }
 
-function Set-PowerKey([string]$Name,[string]$Value) {
-    if ($Value -notmatch '^(null|[0-9]{1,4})$') { throw 'Invalid backup value' }
-    if ((Get-PowerKey $Name) -eq $Value) { return }
+function Set-PowerKey([string]$Name,[string]$Value,[string]$Expected,
+                      [System.Collections.Generic.List[string]]$Changes) {
+    if ($Value -cnotmatch '^(null|[0-9]{1,4})\z') { throw 'Invalid backup value' }
+    Confirm-CurrentDevice
+    $live = Get-PowerKey $Name
+    if ($live -ceq $Value) { return }
+    if ($live -cne $Expected) { throw "$Name changed independently, left untouched" }
     $prefix = Get-KeyPrefix $Name
     $ns = Get-KeyNamespace $Name
+    if ($null -ne $Changes) {
+        if ((Read-DeviceShell 'cmd role get-role-holders --user 0 android.app.role.ASSISTANT') -cne $google) {
+            throw 'Assistant selection changed during power setup'
+        }
+        $Changes.Add($Name)
+    }
     if ($Value -eq 'null') {
         $null = Read-DeviceShell "$prefix delete $ns $Name"
     } else {
@@ -60,17 +71,12 @@ function Set-PowerKey([string]$Name,[string]$Value) {
     Write-Host "$Name=$Value"
 }
 
-function Restore-PowerKeys($Original) {
+function Restore-PowerKeys($Original,[string[]]$Names) {
     $problems = @()
-    $rev = @($keys.Keys)
-    [array]::Reverse($rev)
-    foreach ($name in $rev) {
+    [array]::Reverse($Names)
+    foreach ($name in $Names) {
         try {
-            $live = Get-PowerKey $name
-            if ($live -ne $keys[$name] -and $live -ne $Original[$name]) {
-                throw "$name changed independently, left untouched"
-            }
-            Set-PowerKey $name $Original[$name]
+            Set-PowerKey $name $Original[$name] $keys[$name]
         } catch { $problems += $_.Exception.Message }
     }
     if ($problems.Count) { throw ($problems -join [Environment]::NewLine) }
@@ -78,32 +84,44 @@ function Restore-PowerKeys($Original) {
 
 function Confirm-CurrentDevice {
     if ((Read-DeviceShell 'id -u') -ne '2000' -or
-        (Read-DeviceShell 'getprop ro.product.model') -ne 'NX809J' -or
+        (Read-DeviceShell 'getprop ro.product.model') -cne 'NX809J' -or
         (Read-DeviceShell 'am get-current-user') -ne '0') {
         throw 'Requires an ordinary ADB shell, model NX809J, owner user 0.'
     }
+    if ($Action -eq 'Status') { return }
+    if (!$firmware.ContainsKey($build) -or $firmware[$build] -cne $sdk -or
+        (Read-DeviceShell 'getprop ro.vendor.mifavor.custom') -cne 'home' -or
+        (Read-DeviceShell 'getprop ro.build.version.incremental') -cne $build -or
+        (Read-DeviceShell 'getprop ro.build.version.sdk') -cne $sdk) {
+        throw 'Power changes require the matching CN NX809J firmware and SDK (11.5.16 / 36 or 12.0.18 / 37).'
+    }
 }
 
-Confirm-CurrentDevice
+$firmware = @{'20261020.085611'='36';'20261215.171119'='37'}
 $build = Read-DeviceShell 'getprop ro.build.version.incremental'
+$sdk = Read-DeviceShell 'getprop ro.build.version.sdk'
+Confirm-CurrentDevice
 $current = [ordered]@{}
 foreach ($name in $keys.Keys) { $current[$name] = Get-PowerKey $name }
 $original = $null
-if (Test-Path -LiteralPath $Backup) {
+if ($Action -ne 'Status' -and (Test-Path -LiteralPath $Backup)) {
     $saved = Get-Content -Raw -LiteralPath $Backup | ConvertFrom-Json -AsHashtable
-    if ($saved.model -ne 'NX809J' -or $saved.user -ne '0' -or $saved.build -ne $build) {
+    # Legacy backups record only the build. Never apply their values across an OTA.
+    if ($saved.model -cne 'NX809J' -or $saved.user -ne '0' -or $saved.build -cne $build -or
+        ($saved.Contains('sdk') -and $saved.sdk -cne $sdk)) {
         throw 'This backup belongs to another user or firmware. No settings changed.'
     }
     $original = $saved.values
     foreach ($name in $keys.Keys) {
-        if (!$original.Contains($name) -or $original[$name] -notmatch '^(null|[0-9]{1,4})$') {
+        if (!$original.Contains($name) -or $original[$name] -is [array] -or
+            $original[$name] -cnotmatch '^(null|[0-9]{1,4})\z') {
             throw 'Incomplete backup'
         }
     }
 }
 if ($Action -eq 'Restore') {
     if (!$original) { throw 'Missing original values. Nothing changed.' }
-    Restore-PowerKeys $original
+    Restore-PowerKeys $original @($keys.Keys)
     Write-Host 'Power settings restored and read back. Assistant role left unchanged.'
     return
 }
@@ -114,7 +132,7 @@ $logs = Read-DeviceShell "logcat -b main -d --pid=$systemUi -s RMGemini:I | tail
 $role = Read-DeviceShell 'cmd role get-role-holders --user 0 android.app.role.ASSISTANT'
 $active = Read-DeviceShell 'dumpsys voiceinteraction | grep -E "mComponent=|mBound=|No active implementation" | head -n 6'
 $policy = Read-DeviceShell 'dumpsys window policy | grep -E "mLongPressOnPowerBehavior=|mVeryLongPressOnPowerBehavior="'
-Write-Host "NX809J $build, SystemUI PID $systemUi"
+Write-Host "NX809J $build, SDK $sdk, SystemUI PID $systemUi"
 Write-Host "Assistant role=$role"
 Write-Host $active
 Write-Host $policy
@@ -122,12 +140,9 @@ Write-Host ($current | ConvertTo-Json -Compress)
 if ($logs) { Write-Host $logs }
 if ($Action -eq 'Status') { return }
 
-if ($build -ne '20261020.085611' -or (Read-DeviceShell 'getprop ro.vendor.mifavor.custom') -ne 'home') {
-    throw 'Power changes only reviewed for RedMagicOS 11.5.16 CN.'
-}
-if ($role -ne $google -or (Read-DeviceShell 'settings --user 0 get secure assistant') -ne $voice -or
-    (Read-DeviceShell 'settings --user 0 get secure voice_interaction_service') -ne $voice -or
-    !$active.Contains("mComponent=$voice") -or !$active.Contains('mBound=true')) {
+if ($role -cne $google -or (Read-DeviceShell 'settings --user 0 get secure assistant') -cne $voice -or
+    (Read-DeviceShell 'settings --user 0 get secure voice_interaction_service') -cne $voice -or
+    $active -cnotmatch ('mComponent=' + [regex]::Escape($voice) + '(?=\s|$)') -or !$active.Contains('mBound=true')) {
     throw 'Google is not the selected and bound voice service. No settings changed.'
 }
 # The CN user build can set log.tag=S. A log line also cannot prove that
@@ -143,11 +158,15 @@ if ((Read-DeviceShell 'settings --user 0 get secure user_setup_complete') -ne '1
 }
 if (!$original) {
     $original = $current
-    $parent = Split-Path -Parent ([IO.Path]::GetFullPath($Backup))
-    New-Item -ItemType Directory -Path $parent -Force | Out-Null
-    $snapshot = [ordered]@{model='NX809J';user='0';build=$build;values=$original} | ConvertTo-Json
-    New-Item -ItemType File -Path $Backup -Value $snapshot -ErrorAction Stop | Out-Null
-    Write-Host "Original values saved in $Backup"
+    if (@($keys.Keys | Where-Object { $current[$_] -ne $keys[$_] }).Count -eq 0) {
+        Write-Host 'Power keys already configured. Keep the original backup; no new snapshot was created.'
+    } else {
+        $parent = Split-Path -Parent ([IO.Path]::GetFullPath($Backup))
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        $snapshot = [ordered]@{model='NX809J';user='0';build=$build;sdk=$sdk;values=$original} | ConvertTo-Json
+        New-Item -ItemType File -Path $Backup -Value $snapshot -ErrorAction Stop | Out-Null
+        Write-Host "Original values saved in $Backup"
+    }
 }
 foreach ($name in $keys.Keys) {
     if ($current[$name] -ne $original[$name] -and $current[$name] -ne $keys[$name]) {
@@ -155,8 +174,11 @@ foreach ($name in $keys.Keys) {
     }
 }
 Confirm-CurrentDevice
+$attempted = [System.Collections.Generic.List[string]]::new()
 try {
-    foreach ($name in $keys.Keys) { Set-PowerKey $name $keys[$name] }
+    foreach ($name in $keys.Keys) {
+        Set-PowerKey $name $keys[$name] $current[$name] $attempted
+    }
     Start-Sleep -Milliseconds 500
     $policy = Read-DeviceShell 'dumpsys window policy | grep -E "mLongPressOnPowerBehavior=|mVeryLongPressOnPowerBehavior="'
     Write-Host $policy
@@ -165,6 +187,7 @@ try {
     if (!$policy.Contains('mVeryLongPressOnPowerBehavior=VERY_LONG_PRESS_POWER_GLOBAL_ACTIONS')) { throw 'Power menu not active' }
 } catch {
     $reason = $_.Exception.Message
-    Restore-PowerKeys $original
-    throw "Power changes reverted: $reason"
+    # A retry may start with some keys already configured. Leave those untouched.
+    if ($attempted.Count) { Restore-PowerKeys $current $attempted.ToArray() }
+    throw "Power setup failed. Any changes from this attempt were reverted. $reason"
 }

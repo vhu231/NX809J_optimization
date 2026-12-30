@@ -1,6 +1,17 @@
 # 国行和国际版的 Gemini 助理差异
 
-适用于红魔 NX809J 国行 RedMagicOS 11.5.16，Android 16，构建 `20261020.085611`。这里比较不同固件的分发逻辑和预装组件。下列两份完整清单均来自较早的固件，不能把它们的每项差异直接归因于销售地区。
+以下两组国行红魔 NX809J 环境已核对助理分发逻辑和 Google 应用的热词资格判断。具体安装条件以各模块的说明和安装器检查为准。
+
+| 国行系统 | Android | 构建 | Google 应用 |
+|---|---|---|---|
+| RedMagicOS 11.5.16 | 16（API 36） | `20261020.085611` | `17.86.10.ve.arm64` |
+| RedMagicOS 12.0.18 | 17（API 37） | `20261215.171119` | `17.88.13.ve.arm64` |
+
+## Android 17 实机结果
+
+在一台 RedMagicOS 12.0.18 设备上，同时升级红魔 Gemini 助理 1.3.0、RedMagic Hey Google 1.1.0 和 Unlock CN GMS 3.9-rm2。重启并首次解锁后，Google 仍为活动语音服务，桌面和亮屏锁定时长按电源键均弹出 Gemini 助理浮窗。桌面连续两次语音唤醒成功，魔姬助手保持启用，使用魔姬自身入口并退出后也能再次语音唤醒。
+
+两个 KernelSU 模块均完成启动，系统已移除目标 GMS 特性声明。测试没有主动清空绑定、触发拖拽或检查 Wallet，也不能据此推断息屏语音唤醒可用。
 
 ## 先判断需要解决哪一层
 
@@ -13,6 +24,8 @@
 | 想调整国行 GMS 特性声明 | [独立 GMS 模块](../RedMagicCnGms/README.md)只调整两项功能声明，无法提供语音模型或接管电源键 |
 
 ## ROM 里的预装组件
+
+以下两份镜像均早于上表中的国行系统。构建日期和销售地区都不同，不能把每项差异直接归因于地区，也不能据此推断更新后手机的安装状态。
 
 下载源码并解压后，可用浏览器本地打开[双 ROM 离线对照表](rom-comparison.html)，按包名、版本、路径或 SHA-256 搜索。页面按基础包名合并，国际版有一组同名基础 APK。查看资源覆盖和拆分包请使用[逐文件清单](rom-packages.csv)。
 
@@ -34,13 +47,22 @@
 1. 开机后先正常解锁一次。确认已选 Google，Google 应用内也已选择 Gemini。
 2. 在桌面长按电源键约半秒，核实助理浮窗。
 3. 收起浮窗后重新锁定并点亮屏幕，保持未解锁状态，重复按键检查。获取个人数据时仍可能需要认证。[Google 的锁屏说明](https://support.google.com/gemini/answer/14576209?hl=zh-Hans)
-4. 顶部「拖入询问魔姬」的接收端位于魔姬助手。关闭「超级拖拽」还会影响其他接收端。仅要处理魔姬入口时，可查看模块的魔姬助手作用域和[设置索引 B01–B03](settings.md)。
+4. 保留魔姬助手启用。只需要电源键和绑定恢复时，在 LSPosed 选择「系统界面」即可。若需要单独隐藏顶部「拖入询问魔姬」，再勾选「魔姬助手」。这项作用域只针对魔姬的两个拖入指令。需要恢复这个入口时，移除该作用域并重新加载进程。其他应用的拖拽行为仍受「超级拖拽」总开关和各自设置控制。参阅[设置索引 B01–B03](settings.md)。
+5. 验证共存时，分别检查魔姬原有的主动打开、聊天和识屏入口。无需冻结魔姬、清除应用数据或改动「超级拖拽」总开关。
+
+## 从 Android 16 升级到 17 后
+
+升级可能同时影响按键和热词。先在首次解锁后运行下方的只读检查，区分以下情况。
+
+- **Google 仍是默认助理，交互服务却为空。** Android 开机重新选取交互服务时会筛选系统应用。如果原有语音模块跳过挂载，普通用户安装的 Google 应用可能无法被自动选中。Android 17 的 SystemUI 启动类也已变更，使用旧类名的恢复钩子无法注册。不能据此判定魔姬清空了绑定。
+- **显式恢复绑定后可以长按唤起，Hey Google 仍然不可用。** 在 12.0.18 上保留 Google 助理角色、补回原交互服务后，已实测桌面和亮屏锁定时长按均可显示 Gemini 浮窗。这一步不会补授热词权限，也不能证明下次启动会自动恢复。
+- **模块管理器显示已启用，但系统仍保留原厂声明。** 旧版两份 KernelSU 模块在新固件上可能记录 `skipped_firmware`。请核对对应版本和分包，再查看[独立 GMS](../RedMagicCnGms/README.md)与[语音模块](../RedMagicHeyGoogle/README.md)的适配说明。不要删掉版本检查或将旧系统整份权限 XML 直接覆盖到新系统。
 
 ## 为什么亮屏可用，息屏仍可能失败
 
-Google App 17.86.10 的设备资格判断包含低内存分类和 `CAPTURE_AUDIO_HOTWORD`。该权限不同于 `RECORD_AUDIO`。普通录音获准后，热词资格仍可能不满足。设备资格通过后，还需要 Voice Match、语言支持和服务正常运行。请由设备所有者自行完成声纹设置。[Google 解释 Voice Match 如何唤起 Gemini](https://support.google.com/gemini/answer/14579631?hl=zh-Hans)
+Google 应用 17.86.10 和 17.88.13 都会先检查低内存分类，再查询自身的 `CAPTURE_AUDIO_HOTWORD` 权限。普通录音权限 `RECORD_AUDIO` 获准后，热词资格仍可能不满足。设备资格通过后，还需要 Voice Match、语言支持和服务正常运行。请由设备所有者自行完成声纹设置。[Google 解释 Voice Match 如何唤起 Gemini](https://support.google.com/gemini/answer/14579631?hl=zh-Hans)
 
-在这个版本上，软件热词检测会考虑屏幕是否可交互。亮屏锁定时的语音调用与完全息屏后的检测要分开验证。项目没有加入息屏常驻软件监听，也没有调整屏幕锁、支付校验或声纹验证。
+在 17.86.10 上，软件热词检测会考虑屏幕是否可交互。亮屏锁定时的语音调用与完全息屏后的检测要分开验证。项目没有加入息屏常驻软件监听，也没有调整屏幕锁、支付校验或声纹验证。
 
 Android 的低功耗热词识别需要厂商硬件、适配模型和识别会话共同工作。框架会查询提供 `com.android.intent.action.MANAGE_VOICE_KEYPHRASES` 的服务，并解析 `android.voice_enrollment` 元数据。仅申请同名管理权限无法提供登记服务。应用与底层还要匹配模型格式，成功加载并开始识别。[Android Sound Trigger 架构](https://source.android.com/docs/core/audio/sound-trigger) · [AOSP 语音交互服务的词条和语言判断](https://android.googlesource.com/platform/frameworks/base/+/515e89f909b17e5befdcac128614264172b899df/core/java/android/service/voice/VoiceInteractionService.java#976)
 
@@ -62,11 +84,13 @@ Android 的低功耗热词识别需要厂商硬件、适配模型和识别会话
 
 | 字段 | 如何判断 |
 |---|---|
-| `matchedAuditVersion` | 固件或 Google 应用版本变化时，原有逻辑判断需要重新核实 |
-| `googleAssistantRole`、`selectedGoogleVoiceService`、`googleVoiceServiceBound` | 依次表示默认角色、已选交互组件和实际绑定状态 |
+| `matchedAuditVersion` | 仅当 `domesticFirmware` 为真，且 `sdk`、`build` 和 `googleApp` 同时匹配上表同一行时为真。不能代替安装器的文件摘要检查 |
+| `googleAssistantRole`、`selectedGoogleAssistant` | Google 是否持有默认助理角色，以及系统的 `assistant` 字段是否指向目标语音组件 |
+| `voiceServiceSelectionEmpty`、`selectedGoogleVoiceService`、`googleVoiceServiceBound` | 交互服务字段是否为空或缺失、是否已选 Google，以及是否已实际绑定。已选其他服务时不要覆盖 |
+| `magicAssistantEnabled` | 只读查询主用户下的魔姬助手主包是否启用。不能据此判断 LSPosed 作用域或魔姬各入口是否正常 |
 | `googleSystemApp`、`updatedSystemApp`、`activeUserApkCount` | 区分预装身份与应用更新。分包数可随应用版本变化 |
 | `permissions`、`features` | 分别展示受检权限、国行 GMS 功能声明。两者均不能用于判定支付安全状态 |
-| `googleHotwordServiceBound`、`softwareHotwordDetectionActive` | 服务保持绑定时，软件检测也可能处于停止状态。只能反映查询时刻 |
+| `googleHotwordServiceBound`、`softwareHotwordDetectionActive` | 明确无热词连接时前者为 `false`。检测状态未知时后者为 `null`。即使服务保持绑定，软件检测也可能处于停止状态。只反映查询时刻 |
 | `hardware.wakefulness`、`hardware.googleDetectorTypes` | 按亮屏、息屏分别读取。`trusted_hotword_software` 表示软件路径，未识别的类型不做猜测 |
 | `hardware.supportedModelArch` | 高通主模块报告的模型架构字段。空字符串表示字段存在但值为空，`null` 表示没有取得可判定的结果 |
 | `hardware.enrollmentServiceCandidates` | 仅为系统查询到的候选数。非零时还需检查具体词条、语言和模型 |

@@ -6,11 +6,12 @@ from stat import S_IFREG
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-DIST = ROOT / 'dist/RedMagic-HeyGoogle-NX809J-1.0.1-KSU.zip'
+DIST = ROOT / 'dist/RedMagic-HeyGoogle-NX809J-1.1.0-KSU.zip'
 BOOT = ('post-fs-data.sh', 'boot-completed.sh')
 SOURCES = ('module.prop', 'customize.sh', 'pins.sh', 'voice-policy.awk',
            'prepare.sh', 'verify-view.sh', *BOOT)
-PINS = ('STOCK_SHA', 'EA_SHA', 'VOICE_SHA', 'USER_SHA', 'DENSITY_SHA', 'FEATURE_SHA', 'ML_SHA')
+PROFILES = ('36:20261020.085611', '37:20261215.171119')
+PINS = ('APPS_SHA', 'STOCK_SHA', 'VOICE_SHA', 'USER_SHA', 'DENSITY_SHA', 'FEATURE_SHA', 'ML_SHA')
 
 
 def require(value, message):
@@ -29,11 +30,14 @@ def collect():
         require(not name.endswith('.sh') or body.startswith(b'#!/system/bin/sh\n'), name)
         data[name] = body
     require(data['module.prop'].startswith(b'id=rm_gsa_voice\n'), 'Unexpected module ID')
-    require(b'\nversion=1.0.1\nversionCode=2\n' in data['module.prop'], 'Unexpected version')
-    lines = data['pins.sh'].decode('ascii').splitlines()[1:]
-    require(len(lines) == len(PINS), 'Invalid pin count')
-    for key, line in zip(PINS, lines):
-        require(re.fullmatch(key + r'=[0-9a-f]{64}', line), 'Invalid hash pin: '+key)
+    require(b'\nversion=1.1.0\nversionCode=3\n' in data['module.prop'], 'Unexpected version')
+    pins = data['pins.sh'].decode('ascii')
+    require(re.search(r'^EA_SHA=[0-9a-f]{64}$', pins, re.M), 'Invalid EA hash pin')
+    profiles = re.findall(r'^ +([0-9:.]+)\)\n(.*?)^ +;;$', pins, re.M | re.S)
+    require(tuple(p[0] for p in profiles) == PROFILES, 'Invalid firmware matrix')
+    for profile, block in profiles:
+        keys = re.findall(r'^ +([A-Z]+_SHA)=[0-9a-f]{64}$', block, re.M)
+        require(tuple(keys) == PINS, 'Invalid hash pins for ' + profile)
     data['skip_mount'] = b''
     return data
 

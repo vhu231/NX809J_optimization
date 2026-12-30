@@ -7,7 +7,7 @@
   No need to pass a serial if just one NX809J is connected. Use -Device to select it.
   -Hardware also queries the public Qualcomm module properties, wakefulness,
   detector type and keyphrase enrollment availability. No models are extracted.
-  The wording of the diagnosis was verified with Google app 17.86.10.ve.arm64.
+  The eligibility checks were reviewed on the Android 16 and 17 builds below.
 #>
 [CmdletBinding()]
 param([string] $Device, [switch] $AsJson, [switch] $Hardware)
@@ -46,6 +46,8 @@ Confirm-TargetPhone
 $bundle='com.google.android.googlequicksearchbox'
 $voice="$bundle/com.google.android.voiceinteraction.GsaVoiceInteractionService"
 $build=Read-HeyGoogleStatus 'getprop ro.build.version.incremental'
+$sdk=Read-HeyGoogleStatus 'getprop ro.build.version.sdk'
+$domestic=(Read-HeyGoogleStatus 'getprop ro.vendor.mifavor.custom') -ceq 'home'
 $packageFields=(Read-HeyGoogleStatus "dumpsys package $bundle | grep -E '^    (versionName|pkgFlags)='") -split '\r?\n' |
     ForEach-Object { $_.Trim() }
 $version=($packageFields | Where-Object { $_ -match '^versionName=' } | Select-Object -First 1) -replace '^versionName=',''
@@ -53,7 +55,11 @@ if ($version -notmatch '^\d[0-9A-Za-z._+-]+$') {throw 'Google app not found or v
 $userApp=(Read-HeyGoogleStatus "pm list packages --user 0 -3 $bundle") -eq "package:$bundle"
 $systemApp=(Read-HeyGoogleStatus "pm list packages --user 0 -s $bundle") -eq "package:$bundle"
 $role=(Read-HeyGoogleStatus 'cmd role get-role-holders --user 0 android.app.role.ASSISTANT') -eq $bundle
-$selected=(Read-HeyGoogleStatus 'settings --user 0 get secure voice_interaction_service') -eq $voice
+$assistant=(Read-HeyGoogleStatus 'settings --user 0 get secure assistant') -ceq $voice
+$selection=Read-HeyGoogleStatus 'settings --user 0 get secure voice_interaction_service'
+$selected=$selection -ceq $voice
+$empty=$selection -cin @('','null')
+$magic=(Read-HeyGoogleStatus 'pm list packages --user 0 -e com.zte.aiassistant') -cmatch '(?m)^package:com\.zte\.aiassistant\r?$'
 $service=Read-HeyGoogleStatus 'dumpsys voiceinteraction | grep -E "mComponent=|mBound=.*mService=|Hotword detection service=|No Hotword detection connection|No active implementation|bound for HotwordDetectionService=|mPerformingSoftwareHotwordDetection="'
 $normal=Read-HeyGoogleStatus 'pm has-feature android.hardware.ram.normal'
 $low=Read-HeyGoogleStatus 'pm has-feature android.hardware.ram.low'
@@ -70,6 +76,8 @@ $hotwordBound=$null
 $software=$null
 if ($gsaService -and $service -match 'bound for HotwordDetectionService=(true|false)') {
     $hotwordBound=($Matches[1] -eq 'true')
+} elseif ($gsaService -and $service.Contains('No Hotword detection connection')) {
+    $hotwordBound=$false
 }
 if ($gsaService -and $service -match 'mPerformingSoftwareHotwordDetection=(true|false)') {
     $software=($Matches[1] -eq 'true')
@@ -83,15 +91,23 @@ foreach ($name in @('RECORD_AUDIO','CAPTURE_AUDIO_HOTWORD','MANAGE_HOTWORD_DETEC
 $record=[ordered]@{
     model='NX809J'
     build=$build
+    sdk=$sdk
+    domesticFirmware=$domestic
     googleApp=$version
-    matchedAuditVersion=($build -eq '20261020.085611' -and $version -eq '17.86.10.ve.arm64')
+    matchedAuditVersion=($domestic -and (
+        ($sdk -ceq '36' -and $build -ceq '20261020.085611' -and $version -ceq '17.86.10.ve.arm64') -or
+        ($sdk -ceq '37' -and $build -ceq '20261215.171119' -and $version -ceq '17.88.13.ve.arm64')
+    ))
     googleUserApp=$userApp
     googleSystemApp=$systemApp
     updatedSystemApp=($flags -match '\bUPDATED_SYSTEM_APP\b')
     activeUserApkCount=([regex]::Matches($paths,'(?m)^package:/data/app/')).Count
     googleAssistantRole=$role
+    selectedGoogleAssistant=$assistant
+    voiceServiceSelectionEmpty=$empty
     selectedGoogleVoiceService=$selected
-    googleVoiceServiceBound=($service.Contains("mComponent=$voice") -and $service.Contains('mBound=true mService=android.'))
+    googleVoiceServiceBound=($gsaService -and $service.Contains('mBound=true mService=android.'))
+    magicAssistantEnabled=$magic
     declaredGoogleHotwordService=($service -match 'Hotword detection service=com[.]google[.].*GsaHotwordDetectionService')
     googleHotwordServiceBound=$hotwordBound
     softwareHotwordDetectionActive=$software
@@ -138,17 +154,22 @@ if ($Hardware) {
     $record['hardware']=$detail
 }
 if (!$record.matchedAuditVersion) {
-    $result='Version changed. Permission facts only. The app eligibility logic needs rechecking.'
+    $result='Version changed or region not recognized. Reporting observations only. Recheck the eligibility logic.'
 } elseif ($low -eq 'true') {
     $result='Low-RAM device flag fails the Google hotword device check.'
 } elseif ($normal -ne 'true' -or $low -ne 'false') {
     $result='RAM class could not be confirmed. The permission results are independent.'
 } elseif ($checks.CAPTURE_AUDIO_HOTWORD -eq 'DENIED') {
     $result='Google hotword device check fails. CAPTURE_AUDIO_HOTWORD denied.'
+} elseif (!$record.googleVoiceServiceBound) {
+    $result='The hotword device checks pass. No active Google voice binding was confirmed.'
 } elseif ($hotwordBound -and $software) {
     $result='Hotword service bound and software detection active at this instant. Voice activation and Wallet status require separate checks.'
 } else {
     $result='The low-RAM and hotword-permission checks pass. Software detection is not confirmed active at this instant.'
+}
+if ($role -and $assistant -and $empty -and $service.Contains('No active implementation')) {
+    $result+=' Google remains selected as assistant but the voice interaction service is empty and inactive.'
 }
 Confirm-TargetPhone
 $record['diagnosis']=$result
